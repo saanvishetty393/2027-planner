@@ -131,7 +131,9 @@ export default function NotificationsPage() {
     }
   }
 
-  const unreadCount = notifications.filter((n) => !n.read).length
+  const unread = notifications.filter((n) => !n.read)
+  const read = notifications.filter((n) => n.read)
+  const unreadCount = unread.length
 
   if (loading) return (
     <div className="flex h-full items-center justify-center text-theme-text-muted">
@@ -249,54 +251,50 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-xs font-medium text-theme-text-muted uppercase">
-          Unread: {unreadCount}
-        </span>
-      </div>
+      <section>
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-xs font-medium text-theme-text-muted uppercase">
+            Unread: {unreadCount}
+          </span>
+        </div>
 
-      <div className="glass-card p-5 rounded-xl border border-theme-border space-y-3">
-        {notifications.length === 0 ? (
-          <div className="text-center py-8 text-theme-text-muted">
-            <Bell size={32} className="mx-auto mb-2 opacity-40" />
-            <p>No notifications yet.</p>
-          </div>
-        ) : (
-          notifications.map((n) => {
-            const Icon = TYPE_ICONS[n.type] || Bell
-            return (
-              <div
-                key={n.id}
-                className={`p-4 rounded-xl border border-theme-border bg-theme-bg-secondary flex items-center justify-between group ${
-                  n.read ? "opacity-70" : "border-theme-accent/50 bg-theme-accent/10"
-                }`}
-              >
-                <div className="flex items-center gap-3 flex-1">
-                  <div className={`p-2 rounded bg-theme-primary/10 text-theme-primary shrink-0`}>
-                    <Icon size={18} />
-                  </div>
-                  <div>
-                    <p className={`font-medium text-theme-text ${n.read ? "text-theme-text-muted" : ""}`}>
-                      {n.title}
-                    </p>
-                    <p className="text-xs text-theme-text-muted">
-                      {n.type} • {n.channel} •{" "}
-                      {new Date(n.scheduledFor).toLocaleString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                    {n.message && (
-                      <p className="text-xs text-theme-text-muted mt-1 line-clamp-1">
-                        {n.message}
+        <div className="glass-card p-5 rounded-xl border border-theme-border space-y-3">
+          {unread.length === 0 ? (
+            <div className="text-center py-8 text-theme-text-muted">
+              <Bell size={32} className="mx-auto mb-2 opacity-40" />
+              <p>No unread notifications.</p>
+            </div>
+          ) : (
+            unread.map((n) => {
+              const Icon = TYPE_ICONS[n.type] || Bell
+              return (
+                <div
+                  key={n.id}
+                  className="p-4 rounded-xl border border-theme-accent/50 bg-theme-accent/10 flex items-center justify-between group animate-slide-up"
+                >
+                  <div className="flex items-center gap-3 flex-1">
+                    <div className="p-2 rounded bg-theme-primary/10 text-theme-primary shrink-0">
+                      <Icon size={18} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-theme-text">{n.title}</p>
+                      <p className="text-xs text-theme-text-muted">
+                        {n.type} • {n.channel} •{" "}
+                        {new Date(n.scheduledFor).toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </p>
-                    )}
+                      {n.message && (
+                        <p className="text-xs text-theme-text-muted mt-1 line-clamp-1">
+                          {n.message}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {!n.read && (
+                  <div className="flex items-center gap-2">
                     <button
                       onClick={() => markRead(n.id, true)}
                       className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted"
@@ -304,20 +302,68 @@ export default function NotificationsPage() {
                     >
                       <CheckCircle2 size={16} className="opacity-0 group-hover:opacity-100" />
                     </button>
-                  )}
-                  <button
-                    onClick={() => markRead(n.id, false)}
-                    className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted"
-                    title="Mark as unread"
-                  >
-                    <X size={16} className="opacity-0 group-hover:opacity-100" />
-                  </button>
+                  </div>
                 </div>
-              </div>
-            )
-          })
-        )}
-      </div>
+              )
+            })
+          )}
+        </div>
+      </section>
+
+      {read.length > 0 && (
+        <section className="mt-6">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs font-medium text-theme-text-muted uppercase">
+              Read ({read.length})
+            </span>
+          </div>
+          <div className="glass-card p-5 rounded-xl border border-theme-border space-y-3 opacity-60">
+            {read.map((n) => {
+              const Icon = TYPE_ICONS[n.type] || Bell
+              return (
+                <div
+                  key={n.id}
+                  className="p-4 rounded-xl border border-theme-border bg-theme-bg-secondary flex items-center justify-between group animate-slide-up"
+                >
+                  <div className="flex items-center gap-3 flex-1">
+                    <div className="p-2 rounded bg-theme-primary/10 text-theme-primary shrink-0 opacity-50">
+                      <Icon size={18} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-theme-text text-theme-text-muted">
+                        {n.title}
+                      </p>
+                      <p className="text-xs text-theme-text-muted">
+                        {n.type} • {n.channel} •{" "}
+                        {new Date(n.scheduledFor).toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                      {n.message && (
+                        <p className="text-xs text-theme-text-muted mt-1 line-clamp-1 opacity-80">
+                          {n.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => markRead(n.id, false)}
+                      className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted"
+                      title="Mark as unread"
+                    >
+                      <X size={16} className="opacity-0 group-hover:opacity-100" />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="text-xs text-theme-text-muted text-center mt-4">
         Email reminders require{" "}
