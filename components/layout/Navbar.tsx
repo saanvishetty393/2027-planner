@@ -24,6 +24,7 @@ export function Navbar({ session }: { session: any }) {
         <button
           className="md:hidden rounded-lg p-2 hover:bg-theme-border focus:outline-none"
           aria-label="Open menu"
+          onClick={() => window.dispatchEvent(new CustomEvent("toggleSidebar"))}
         >
           <span className="w-5 h-0.5 bg-theme-text mb-1.5 block"></span>
           <span className="w-5 h-0.5 bg-theme-text mb-1.5 block"></span>
