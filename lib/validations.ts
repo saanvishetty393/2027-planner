@@ -1,64 +1,74 @@
 import { z } from "zod"
 
+// Shared date coercion: API bodies carry ISO date strings from datetime-local
+// / date / time inputs. Prisma accepts either a Date or an ISO string, so we
+// keep them as strings here and let callers convert where needed (e.g. milestones).
+const isoDateTime = z.string().datetime({
+  message: "Expected a valid ISO date/time string",
+})
+
 export const goalSchema = z.object({
-  category: z.string().min(1),
-  title: z.string().min(1).max(200),
-  description: z.string().optional(),
-  targetDate: z.string().datetime(),
-  progressPercentage: z.number().min(0).max(100).default(0),
+  category: z.string().min(1, "Category is required"),
+  title: z.string().min(1, "Title is required"),
+  description: z.string().optional().nullable(),
+  targetDate: isoDateTime,
+  progressPercentage: z
+    .number()
+    .int()
+    .min(0, "Progress must be between 0 and 100")
+    .max(100, "Progress must be between 0 and 100")
+    .default(0),
+  completed: z.boolean().optional(),
 })
 
 export const milestoneSchema = z.object({
-  goalId: z.string().uuid(),
-  title: z.string().min(1).max(200),
-  dueDate: z.string().datetime().optional(),
-})
-
-export const exerciseSchema = z.object({
-  dayOfWeek: z.number().int().min(0).max(6),
-  title: z.string().min(1).max(200),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
-  duration: z.number().int().positive(),
-  type: z.string().min(1).max(50),
-  date: z.string().datetime().optional(),
-})
-
-export const taskSchema = z.object({
-  title: z.string().min(1).max(300),
-  description: z.string().optional(),
-  date: z.string().datetime(),
-  isAllDay: z.boolean().default(true),
-  time: z.string().optional(),
-})
-
-export const eventSchema = z.object({
-  title: z.string().min(1).max(300),
-  type: z.enum(["EXAM", "EVENT", "BIRTHDAY"]),
-  startDateTime: z.string().datetime(),
-  endDateTime: z.string().datetime(),
-  location: z.string().optional(),
-  description: z.string().optional(),
-  reminderBefore: z.number().int().min(0).default(60),
-})
-
-export const attendanceSchema = z.object({
-  subject: z.string().min(1).max(200),
-  totalClasses: z.number().int().nonnegative().default(0),
-  attendedClasses: z.number().int().nonnegative().default(0),
+  goalId: z.string().min(1, "Goal is required"),
+  title: z.string().min(1, "Title is required"),
+  dueDate: isoDateTime.optional().nullable(),
 })
 
 export const notificationSchema = z.object({
-  title: z.string().min(1).max(300),
-  message: z.string().optional(),
-  type: z.string().min(1),
+  title: z.string().min(1, "Title is required"),
+  message: z.string().optional().nullable(),
+  type: z.enum(["EVENT", "EXAM", "BIRTHDAY", "GOAL", "REMINDER", "SYSTEM"]),
   channel: z.enum(["IN_APP", "EMAIL"]),
-  scheduledFor: z.string().datetime(),
+  scheduledFor: isoDateTime,
 })
 
-export type GoalInput = z.infer<typeof goalSchema>
-export type MilestoneInput = z.infer<typeof milestoneSchema>
-export type ExerciseInput = z.infer<typeof exerciseSchema>
-export type TaskInput = z.infer<typeof taskSchema>
-export type EventInput = z.infer<typeof eventSchema>
-export type AttendanceInput = z.infer<typeof attendanceSchema>
-export type NotificationInput = z.infer<typeof notificationSchema>
+export const eventSchema = z.object({
+  title: z.string().min(1, "Title is required"),
+  type: z.enum(["EXAM", "EVENT", "BIRTHDAY"]),
+  startDateTime: isoDateTime,
+  endDateTime: isoDateTime,
+  location: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  reminderBefore: z.number().int().nonnegative().default(60),
+  allDay: z.boolean().optional(),
+})
+
+export const taskSchema = z.object({
+  title: z.string().min(1, "Title is required"),
+  description: z.string().optional().nullable(),
+  date: isoDateTime,
+  isAllDay: z.boolean().default(true),
+  time: z.string().optional().nullable(),
+})
+
+export const exerciseSchema = z.object({
+  dayOfWeek: z.number().int().min(0, "Day must be 0-6").max(6, "Day must be 0-6"),
+  title: z.string().min(1, "Title is required"),
+  time: z.string().min(1, "Time is required"),
+  duration: z.number().int().positive("Duration must be greater than 0"),
+  type: z.string().min(1, "Type is required"),
+  isCompleted: z.boolean().optional(),
+  date: isoDateTime.optional().nullable(),
+})
+
+export const attendanceSchema = z.object({
+  subject: z.string().min(1, "Subject is required"),
+  totalClasses: z.number().int().nonnegative("Total classes must be 0 or more"),
+  attendedClasses: z
+    .number()
+    .int()
+    .nonnegative("Attended classes must be 0 or more"),
+})
