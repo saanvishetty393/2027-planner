@@ -1,0 +1,174 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --theme-primary: #0ea5e9;
+    --theme-secondary: #64748b;
+    --theme-accent: #22d3ee;
+    --theme-bg: #f8fafc;
+    --theme-bg-secondary: #f1f5f9;
+    --theme-text: #0f172a;
+    --theme-text-muted: #64748b;
+    --theme-border: #e2e8f0;
+    --theme-gradient: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  }
+
+  .dark {
+    --theme-bg: #0f172a;
+    --theme-bg-secondary: #1e293b;
+    --theme-text: #f8fafc;
+    --theme-text-muted: #94a3b8;
+    --theme-border: #334155;
+  }
+
+  body {
+    background-color: var(--theme-bg);
+    color: var(--theme-text);
+    transition: background-color 0.3s ease, color 0.3s ease;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html {
+    transition: background-color 0.3s ease;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--theme-border);
+    border-radius: 1rem;
+    box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.06);
+  }
+
+  .dark .glass-card {
+    background: rgba(30, 41, 59, 0.7);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: filter 0.2s ease;
+    border: 1px solid var(--theme-border);
+    background: var(--theme-gradient);
+    color: #fff;
+    cursor: pointer;
+  }
+  .btn-primary:hover {
+    filter: brightness(1.05);
+  }
+  .btn-primary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--theme-accent);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--theme-text);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-ghost:hover {
+    background: var(--theme-bg-secondary);
+    border-color: var(--theme-border);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border: 1px solid var(--theme-border);
+    color: var(--theme-text-muted);
+    background: var(--theme-bg-secondary);
+  }
+
+  .input-field {
+    display: block;
+    width: 100%;
+    border-radius: 0.5rem;
+    border: 1px solid var(--theme-border);
+    background: var(--theme-bg-secondary);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--theme-text);
+    transition: all 0.2s ease;
+  }
+  .input-field::placeholder {
+    color: var(--theme-text-muted);
+  }
+  .input-field:focus {
+    outline: none;
+    border-color: transparent;
+    box-shadow: 0 0 0 2px var(--theme-accent);
+  }
+
+  .checkbox {
+    border-radius: 0.25rem;
+    border: 1px solid var(--theme-border);
+    background: var(--theme-bg-secondary);
+    text: var(--theme-accent);
+    accent-color: var(--theme-accent);
+    cursor: pointer;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid var(--theme-border);
+    background: var(--theme-bg-secondary);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--theme-gradient);
+    transition: width 0.5s ease;
+  }
+
+  .calendar-day {
+    position: relative;
+    aspect-ratio: 1;
+    border-bottom: 1px solid var(--theme-border);
+    border-right: 1px solid var(--theme-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+  .calendar-day:hover {
+    background-color: color-mix(in srgb, var(--theme-accent) 10%, transparent);
+  }
+  .today-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 2px solid var(--theme-accent);
+  }
+}
