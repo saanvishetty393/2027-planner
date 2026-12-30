@@ -39,7 +39,9 @@ export default function CalendarPage() {
     endTime: "10:00",
     location: "",
     description: "",
+    allDay: false,
   })
+  const [creating, setCreating] = useState(false)
 
   const fetchEvents = useCallback(async () => {
     try {
@@ -114,8 +116,21 @@ export default function CalendarPage() {
 
   const addEvent = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!form.title.trim()) {
+      error("Missing title", "Please enter an event title.")
+      return
+    }
     const start = new Date(`${form.date}T${form.startTime}:00`)
     const end = new Date(`${form.date}T${form.endTime}:00`)
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      error("Invalid date/time", "Please select a valid date and time.")
+      return
+    }
+    if (end <= start) {
+      error("Invalid time range", "End time must be after start time.")
+      return
+    }
+    setCreating(true)
     try {
       const res = await fetch("/api/events", {
         method: "POST",
@@ -126,16 +141,28 @@ export default function CalendarPage() {
           endDateTime: end.toISOString(),
         }),
       })
-      if (res.ok) {
-        setForm({ title: "", type: "EVENT", date: new Date().toISOString().split("T")[0], startTime: "09:00", endTime: "10:00", location: "", description: "" })
-        setOpenForm(false)
-        fetchEvents()
-        success("Event added", "Your event has been saved.")
-      } else {
-        error("Failed to add event", "Please try again.")
+      const contentType = res.headers.get("content-type") ?? ""
+      if (!res.ok || !contentType.includes("application/json")) {
+        if (res.status === 401 || res.status === 302) {
+          error("Not signed in", "Please sign in to add events.")
+        } else {
+          error("Failed to add event", `Server returned ${res.status}.`)
+        }
+        return
       }
+      const data = await res.json()
+      if (data.error) {
+        error("Failed to add event", String(data.error))
+        return
+      }
+      setForm({ title: "", type: "EVENT", date: new Date().toISOString().split("T")[0], startTime: "09:00", endTime: "10:00", location: "", description: "", allDay: false })
+      setOpenForm(false)
+      fetchEvents()
+      success("Event added", "Your event has been saved.")
     } catch {
       error("Connection error", "Could not reach the server.")
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -259,11 +286,12 @@ export default function CalendarPage() {
                 />
               </div>
               <div className="flex items-end">
-                <label className="flex items-center gap-2 text-xs font-medium text-theme-text-muted mb-0 cursor-pointer select-none">
+                <label className="flex items-center gap-2 text-xs font-medium text-theme-text-muted mb-0 cursor-pointer">
                   <input
                     type="checkbox"
+                    checked={form.allDay}
+                    onChange={(e) => setForm({ ...form, allDay: e.target.checked })}
                     className="checkbox"
-                    readOnly
                   />
                   All day
                 </label>
@@ -315,8 +343,12 @@ export default function CalendarPage() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-4 py-2 text-sm">
-                Save event
+              <button
+                type="submit"
+                disabled={creating}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {creating ? "Saving…" : "Save event"}
               </button>
             </div>
           </form>
@@ -517,13 +549,23 @@ export default function CalendarPage() {
                       {dayEvents.map((e) => (
                         <div
                           key={e.id}
-                          className="p-2 rounded-lg border border-theme-border bg-theme-bg-secondary cursor-pointer hover:bg-theme-accent/20 transition-colors group"
-                          onClick={() => setDeleteId(e.id)}
+                          className="p-2 rounded-lg border border-theme-border bg-theme-bg-secondary hover:bg-theme-accent/20 transition-colors group"
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${typeColor(e.type)}`}>
                               {e.type}
                             </span>
+                            <button
+                              onClick={(ev) => {
+                                ev.stopPropagation()
+                                setDeleteId(e.id)
+                              }}
+                              className="p-1 text-theme-text-muted hover:text-red-500"
+                              title="Delete"
+                            >
+                              <span className="sr-only">Delete</span>
+                              <span aria-hidden="true">×</span>
+                            </button>
                           </div>
                           <p className="text-sm font-medium text-theme-text line-clamp-1 truncate">
                             {e.title}
@@ -594,9 +636,14 @@ export default function CalendarPage() {
                       {e.location && <p className="text-xs text-theme-text-muted">{e.location}</p>}
                     </div>
                     <button
-                      onClick={() => setDeleteId(e.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-theme-text-muted hover:text-red-500"
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        setDeleteId(e.id)
+                      }}
+                      className="p-1 text-theme-text-muted hover:text-red-500"
+                      title="Delete"
                     >
+                      <span className="sr-only">Delete</span>
                       ×
                     </button>
                   </div>

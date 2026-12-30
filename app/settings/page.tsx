@@ -61,11 +61,15 @@ export default function SettingsPage() {
   }
 
   const updateDarkMode = (on: boolean) => {
+    const root = document.documentElement
     if (on) {
-      document.documentElement.classList.add("dark")
+      root.classList.add("dark")
     } else {
-      document.documentElement.classList.remove("dark")
+      root.classList.remove("dark")
     }
+    // Re-apply theme colors so dark mode actually changes surface colors
+    // (inline theme colors override the .dark CSS class, so we must re-apply)
+    applyThemeToDOM(getCurrentMonthTheme(), on)
   }
 
   const applyCustomColors = (colors: CustomColors) => {

@@ -56,6 +56,7 @@ export default function ExercisePage() {
     duration: 45,
     type: "Gym",
   })
+  const [creating, setCreating] = useState(false)
 
   const fetchPlans = useCallback(async () => {
     try {
@@ -77,22 +78,47 @@ export default function ExercisePage() {
 
   const addPlan = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!form.title.trim()) {
+      error("Missing title", "Please enter a session title.")
+      return
+    }
+    if (!form.time) {
+      error("Missing time", "Please select a time.")
+      return
+    }
+    if (!form.duration || form.duration <= 0) {
+      error("Invalid duration", "Duration must be greater than 0.")
+      return
+    }
+    setCreating(true)
     try {
       const res = await fetch("/api/exercise", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       })
-      if (res.ok) {
-        setForm({ dayOfWeek: 1, title: "", time: "07:00", duration: 45, type: "Gym" })
-        setOpenForm(false)
-        fetchPlans()
-        success("Session added", "Exercise plan saved.")
-      } else {
-        error("Failed to add session", "Please try again.")
+      const contentType = res.headers.get("content-type") ?? ""
+      if (!res.ok || !contentType.includes("application/json")) {
+        if (res.status === 401 || res.status === 302) {
+          error("Not signed in", "Please sign in to add exercise sessions.")
+        } else {
+          error("Failed to add session", `Server returned ${res.status}.`)
+        }
+        return
       }
+      const data = await res.json()
+      if (data.error) {
+        error("Failed to add session", String(data.error))
+        return
+      }
+      setForm({ dayOfWeek: 1, title: "", time: "07:00", duration: 45, type: "Gym" })
+      setOpenForm(false)
+      fetchPlans()
+      success("Session added", "Exercise plan saved.")
     } catch {
       error("Connection error", "Could not reach the server.")
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -236,8 +262,12 @@ export default function ExercisePage() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-4 py-2 text-sm">
-                Save session
+              <button
+                type="submit"
+                disabled={creating}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {creating ? "Saving…" : "Save session"}
               </button>
             </div>
           </form>

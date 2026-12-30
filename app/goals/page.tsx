@@ -52,12 +52,13 @@ export default function GoalsPage() {
   const [milestoneGoalId, setMilestoneGoalId] = useState<string | null>(null)
   const [milestoneTitle, setMilestoneTitle] = useState("")
   const [form, setForm] = useState<GoalInput>({
-    category: "Health",
+    category: "Skills",
     title: "",
     description: "",
     targetDate: "",
     progressPercentage: 0,
   })
+  const [creating, setCreating] = useState(false)
 
   const fetchGoals = useCallback(async () => {
     try {
@@ -79,27 +80,55 @@ export default function GoalsPage() {
 
   const createGoal = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // Client-side validation
+    if (!form.title.trim()) {
+      error("Missing title", "Please enter a goal title.")
+      return
+    }
+    if (!form.targetDate) {
+      error("Missing date", "Please select a target date.")
+      return
+    }
     const target = new Date(form.targetDate)
     if (isNaN(target.getTime())) {
       error("Invalid date", "Please select a valid target date.")
       return
     }
+
+    setCreating(true)
     try {
       const res = await fetch("/api/goals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, targetDate: target.toISOString() }),
       })
-      if (res.ok) {
-        setForm({ category: "Health", title: "", description: "", targetDate: "", progressPercentage: 0 })
-        setOpenForm(false)
-        fetchGoals()
-        success("Goal created", "Your goal has been added.")
-      } else {
-        error("Failed to create goal", "Please try again.")
+
+      // Handle non-JSON responses (e.g. middleware redirect to sign-in)
+      const contentType = res.headers.get("content-type") ?? ""
+      if (!res.ok || !contentType.includes("application/json")) {
+        if (res.status === 401 || res.status === 302) {
+          error("Not signed in", "Please sign in to create goals.")
+        } else {
+          error("Failed to create goal", `Server returned ${res.status}.`)
+        }
+        return
       }
+
+      const data = await res.json()
+      if (data.error) {
+        error("Failed to create goal", String(data.error))
+        return
+      }
+
+      setForm({ category: "Skills", title: "", description: "", targetDate: "", progressPercentage: 0 })
+      setOpenForm(false)
+      fetchGoals()
+      success("Goal created", "Your goal has been added.")
     } catch {
       error("Connection error", "Could not reach the server.")
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -255,6 +284,7 @@ export default function GoalsPage() {
                 <label className="input-label">Target date (3-month deadline)</label>
                 <input
                   type="date"
+                  required
                   value={form.targetDate}
                   onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
                   className="input-field"
@@ -264,6 +294,7 @@ export default function GoalsPage() {
             <div>
               <label className="input-label">Goal title</label>
               <input
+                required
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="e.g. Run a half marathon"
@@ -287,8 +318,12 @@ export default function GoalsPage() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-4 py-2 text-sm">
-                Create goal
+              <button
+                type="submit"
+                disabled={creating}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {creating ? "Creating…" : "Create goal"}
               </button>
             </div>
           </form>

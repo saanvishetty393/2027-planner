@@ -13,9 +13,15 @@ export default function SignInPage({
   const errorMessage =
     error === "Credentials"
       ? "Invalid email or password"
-      : error
-        ? "Sign in failed. Please try again."
-        : null
+      : error === "Callback"
+        ? "Authentication failed. Please try again."
+        : error === "OAuthCallback"
+          ? "Google sign-in failed. Please try again."
+          : error === "OAuthSignIn"
+            ? "Google sign-in failed. Please try again."
+            : error
+              ? "Sign in failed. Please try again."
+              : null
 
   useEffect(() => {
     fetch("/api/auth/csrf")
@@ -82,6 +88,7 @@ export default function SignInPage({
           className="space-y-4"
         >
           <input type="hidden" name="csrfToken" value={csrfToken} />
+          <input type="hidden" name="callbackUrl" value="/" />
           <div>
             <label className="block text-sm font-medium text-theme-text mb-2">
               Email address

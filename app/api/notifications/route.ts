@@ -4,13 +4,28 @@ import { prisma } from "@/lib/prisma"
 import { notificationSchema } from "@/lib/validations"
 import { sendReminderEmail } from "@/lib/resend"
 
-export async function GET() {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+async function requireUser() {
+  let session
+  try {
+    session = await getAuthSession()
+  } catch {
+    return { error: NextResponse.json({ error: "Session invalid. Please sign in again." }, { status: 401 }) }
   }
+  if (!session?.user?.id) {
+    return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
+  }
+  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
+  if (!user) {
+    return { error: NextResponse.json({ error: "User not found. Please sign in again." }, { status: 401 }) }
+  }
+  return { session, user }
+}
+
+export async function GET() {
+  const result = await requireUser()
+  if ("error" in result) return result.error
   const notifications = await prisma.notification.findMany({
-    where: { userId: session.user.id },
+    where: { userId: result.session.user.id },
     orderBy: { createdAt: "desc" },
     take: 50,
   })
@@ -18,44 +33,59 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const result = await requireUser()
+  if ("error" in result) return result.error
+  let body
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 })
   }
-  const body = await req.json()
   const parsed = notificationSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
   }
-  const notification = await prisma.notification.create({
-    data: { ...parsed.data, userId: session.user.id },
-  })
+  try {
+    const notification = await prisma.notification.create({
+      data: { ...parsed.data, userId: result.session.user.id },
+    })
 
-  // If email channel and scheduled for now, send immediately
-  if (parsed.data.channel === "EMAIL") {
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-    if (user?.email) {
-      void sendReminderEmail({
-        to: user.email,
-        subject: notification.title,
-        body: `<p>${notification.message || ""}</p>`,
-      })
+    // If email channel and scheduled for now, send immediately
+    if (parsed.data.channel === "EMAIL") {
+      if (result.user.email) {
+        void sendReminderEmail({
+          to: result.user.email,
+          subject: notification.title,
+          body: `<p>${notification.message || ""}</p>`,
+        })
+      }
     }
-  }
 
-  return NextResponse.json(notification, { status: 201 })
+    return NextResponse.json(notification, { status: 201 })
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Database error"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }
 
 export async function PATCH(req: Request) {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const result = await requireUser()
+  if ("error" in result) return result.error
+  let body
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 })
   }
-  const body = await req.json()
   const { id, read } = body
-  const notification = await prisma.notification.update({
-    where: { id, userId: session.user.id },
-    data: { read },
-  })
-  return NextResponse.json(notification)
+  try {
+    const notification = await prisma.notification.update({
+      where: { id, userId: result.session.user.id },
+      data: { read },
+    })
+    return NextResponse.json(notification)
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Database error"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }

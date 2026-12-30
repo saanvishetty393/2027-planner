@@ -3,55 +3,86 @@ import { getAuthSession } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { milestoneSchema } from "@/lib/validations"
 
-export async function GET(req: Request) {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+async function requireUser() {
+  let session
+  try {
+    session = await getAuthSession()
+  } catch {
+    return { error: NextResponse.json({ error: "Session invalid. Please sign in again." }, { status: 401 }) }
   }
+  if (!session?.user?.id) {
+    return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
+  }
+  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
+  if (!user) {
+    return { error: NextResponse.json({ error: "User not found. Please sign in again." }, { status: 401 }) }
+  }
+  return { session, user }
+}
+
+export async function GET(req: Request) {
+  const result = await requireUser()
+  if ("error" in result) return result.error
   const { searchParams } = new URL(req.url)
   const goalId = searchParams.get("goalId")
   const milestones = await prisma.milestone.findMany({
-    where: { goal: { userId: session.user.id }, ...(goalId ? { goalId } : {}) },
+    where: { goal: { userId: result.session.user.id }, ...(goalId ? { goalId } : {}) },
     orderBy: { createdAt: "asc" },
   })
   return NextResponse.json(milestones)
 }
 
 export async function POST(req: Request) {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const result = await requireUser()
+  if ("error" in result) return result.error
+  let body
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 })
   }
-  const body = await req.json()
   const parsed = milestoneSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
   }
-  const milestone = await prisma.milestone.create({
-    data: {
-      title: parsed.data.title,
-      dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
-      goal: { connect: { id: parsed.data.goalId } },
-    },
-  })
-  // Recalculate goal progress
-  await recalcGoalProgress(parsed.data.goalId)
-  return NextResponse.json(milestone, { status: 201 })
+  try {
+    const milestone = await prisma.milestone.create({
+      data: {
+        title: parsed.data.title,
+        dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
+        goal: { connect: { id: parsed.data.goalId } },
+      },
+    })
+    // Recalculate goal progress
+    await recalcGoalProgress(parsed.data.goalId)
+    return NextResponse.json(milestone, { status: 201 })
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Database error"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }
 
 export async function PATCH(req: Request) {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const result = await requireUser()
+  if ("error" in result) return result.error
+  let body
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 })
   }
-  const body = await req.json()
   const { id, completed, ...rest } = body
-  const milestone = await prisma.milestone.update({
-    where: { id, goal: { userId: session.user.id } },
-    data: { completed, ...rest },
-  })
-  await recalcGoalProgress(milestone.goalId)
-  return NextResponse.json(milestone)
+  try {
+    const milestone = await prisma.milestone.update({
+      where: { id, goal: { userId: result.session.user.id } },
+      data: { completed, ...rest },
+    })
+    await recalcGoalProgress(milestone.goalId)
+    return NextResponse.json(milestone)
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Database error"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }
 
 async function recalcGoalProgress(goalId: string) {

@@ -25,6 +25,8 @@ export default function AttendancePage() {
     totalClasses: 0,
     attendedClasses: 0,
   })
+  const [updateTimers, setUpdateTimers] = useState<Record<string, NodeJS.Timeout>>({})
+  const [creating, setCreating] = useState(false)
 
   const fetchRecords = useCallback(async () => {
     try {
@@ -46,43 +48,82 @@ export default function AttendancePage() {
 
   const addRecord = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!form.subject.trim()) {
+      error("Missing subject", "Please enter a subject name.")
+      return
+    }
+    if (!form.totalClasses || form.totalClasses <= 0) {
+      error("Invalid total classes", "Total classes must be greater than 0.")
+      return
+    }
+    if (form.attendedClasses > form.totalClasses) {
+      error("Invalid attendance", "Attended classes cannot exceed total classes.")
+      return
+    }
+    setCreating(true)
     try {
       const res = await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       })
-      if (res.ok) {
-        setForm({ subject: "", totalClasses: 0, attendedClasses: 0 })
-        setOpenForm(false)
-        fetchRecords()
-        success("Subject added", "Attendance tracking started.")
-      } else {
-        error("Failed to add subject", "Please try again.")
+      const contentType = res.headers.get("content-type") ?? ""
+      if (!res.ok || !contentType.includes("application/json")) {
+        if (res.status === 401 || res.status === 302) {
+          error("Not signed in", "Please sign in to add attendance subjects.")
+        } else {
+          error("Failed to add subject", `Server returned ${res.status}.`)
+        }
+        return
       }
+      const data = await res.json()
+      if (data.error) {
+        error("Failed to add subject", String(data.error))
+        return
+      }
+      setForm({ subject: "", totalClasses: 0, attendedClasses: 0 })
+      setOpenForm(false)
+      fetchRecords()
+      success("Subject added", "Attendance tracking started.")
     } catch {
       error("Connection error", "Could not reach the server.")
+    } finally {
+      setCreating(false)
     }
   }
 
-  const updateRecord = async (id: string, field: string, value: number) => {
-    try {
-      const res = await fetch("/api/attendance", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, [field]: value }),
-      })
-      if (!res.ok) {
-        fetchRecords()
-        error("Failed to update attendance", "Please try again.")
-      } else {
-        success("Attendance updated", "Record saved.")
-      }
-    } catch {
-      fetchRecords()
-      error("Connection error", "Could not reach the server.")
+  const updateRecord = (id: string, field: string, value: number) => {
+    // Debounce: cancel any pending update for this record
+    if (updateTimers[id]) {
+      clearTimeout(updateTimers[id])
     }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/attendance", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, [field]: value }),
+        })
+        if (!res.ok) {
+          fetchRecords()
+          error("Failed to update attendance", "Please try again.")
+        } else {
+          success("Attendance updated", "Record saved.")
+        }
+      } catch {
+        fetchRecords()
+        error("Connection error", "Could not reach the server.")
+      }
+    }, 500)
+    setUpdateTimers((prev) => ({ ...prev, [id]: timer }))
   }
+
+  // Cleanup pending timers on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(updateTimers).forEach((t) => clearTimeout(t))
+    }
+  }, [updateTimers])
 
   const deleteRecord = async (id: string) => {
     setRecords((prev) => prev.filter((r) => r.id !== id))
@@ -185,8 +226,12 @@ export default function AttendancePage() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-4 py-2 text-sm">
-                Save subject
+              <button
+                type="submit"
+                disabled={creating}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {creating ? "Saving…" : "Save subject"}
               </button>
             </div>
           </form>

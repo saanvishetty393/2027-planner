@@ -29,6 +29,7 @@ export default function TasksPage() {
     isAllDay: true,
     time: "",
   })
+  const [creating, setCreating] = useState(false)
 
   const fetchTasks = useCallback(async () => {
     try {
@@ -52,25 +53,42 @@ export default function TasksPage() {
 
   const addTask = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!form.title.trim()) {
+      error("Missing title", "Please enter a task title.")
+      return
+    }
     const dateTime = form.isAllDay
       ? new Date(form.date + "T00:00:00").toISOString()
       : new Date(`${form.date}T${form.time || "09:00"}`).toISOString()
+    setCreating(true)
     try {
       const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, date: dateTime, isAllDay: form.isAllDay }),
       })
-      if (res.ok) {
-        setForm({ title: "", description: "", date: new Date().toISOString().split("T")[0], isAllDay: true, time: "" })
-        setOpenForm(false)
-        fetchTasks()
-        success("Task added", "Your task has been created.")
-      } else {
-        error("Failed to add task", "Please try again.")
+      const contentType = res.headers.get("content-type") ?? ""
+      if (!res.ok || !contentType.includes("application/json")) {
+        if (res.status === 401 || res.status === 302) {
+          error("Not signed in", "Please sign in to add tasks.")
+        } else {
+          error("Failed to add task", `Server returned ${res.status}.`)
+        }
+        return
       }
+      const data = await res.json()
+      if (data.error) {
+        error("Failed to add task", String(data.error))
+        return
+      }
+      setForm({ title: "", description: "", date: new Date().toISOString().split("T")[0], isAllDay: true, time: "" })
+      setOpenForm(false)
+      fetchTasks()
+      success("Task added", "Your task has been created.")
     } catch {
       error("Connection error", "Could not reach the server.")
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -199,8 +217,12 @@ export default function TasksPage() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-4 py-2 text-sm">
-                Add task
+              <button
+                type="submit"
+                disabled={creating}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {creating ? "Adding…" : "Add task"}
               </button>
             </div>
           </form>

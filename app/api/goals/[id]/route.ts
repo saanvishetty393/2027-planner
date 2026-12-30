@@ -7,10 +7,22 @@ export async function PATCH(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await getAuthSession()
+  let session
+  try {
+    session = await getAuthSession()
+  } catch {
+    return NextResponse.json({ error: "Session invalid. Please sign in again." }, { status: 401 })
+  }
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+
+  // Verify the user actually exists (session may be stale after DB resets)
+  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
+  if (!user) {
+    return NextResponse.json({ error: "User not found. Please sign in again." }, { status: 401 })
+  }
+
   const body = await _req.json()
   const parsed = goalSchema.partial().safeParse(body)
   if (!parsed.success) {
@@ -28,10 +40,22 @@ export async function DELETE(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await getAuthSession()
+  let session
+  try {
+    session = await getAuthSession()
+  } catch {
+    return NextResponse.json({ error: "Session invalid. Please sign in again." }, { status: 401 })
+  }
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+
+  // Verify the user actually exists (session may be stale after DB resets)
+  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
+  if (!user) {
+    return NextResponse.json({ error: "User not found. Please sign in again." }, { status: 401 })
+  }
+
   await prisma.goal.delete({ where: { id: params.id, userId: session.user.id } })
   return NextResponse.json({ ok: true })
 }

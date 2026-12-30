@@ -37,23 +37,29 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
-        let user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-        })
-
-        if (!user) {
-          user = await prisma.user.create({
-            data: {
-              email: credentials.email,
-              name: credentials.email.split("@")[0],
-            },
+        try {
+          let user = await prisma.user.findUnique({
+            where: { email: credentials.email },
           })
-        }
 
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
+          if (!user) {
+            user = await prisma.user.create({
+              data: {
+                email: credentials.email,
+                name: credentials.email.split("@")[0],
+              },
+            })
+          }
+
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Unknown error"
+          console.error("[Credentials authorize] ", message)
+          return null
         }
       },
     }),

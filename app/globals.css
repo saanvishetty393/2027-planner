@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --sidebar-width: 256px; /* open sidebar width (w-64) */
     --theme-primary: #2563eb;
     --theme-secondary: #64748b;
     --theme-accent: #06b6d4;

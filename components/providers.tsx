@@ -5,9 +5,11 @@ import { useEffect } from "react"
 import { applyThemeToDOM, getCurrentMonthTheme } from "@/lib/theme"
 
 export function Providers({ children, session }: { children: React.ReactNode; session: any }) {
-  // Apply theme immediately on mount without delaying render
+  // Apply theme immediately on mount, respecting saved dark mode preference
   useEffect(() => {
-    applyThemeToDOM(getCurrentMonthTheme())
+    const stored = localStorage.getItem("planner-dark-mode")
+    const darkMode = stored !== null ? stored === "true" : undefined
+    applyThemeToDOM(getCurrentMonthTheme(), darkMode)
   }, [])
 
   return (

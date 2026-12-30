@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Bell, Mail, CheckCircle2, Clock, X } from "lucide-react"
 import { notificationSchema } from "@/lib/validations"
+import { useToast } from "@/components/ui/toast"
 
 interface Notification {
   id: string
@@ -25,6 +26,7 @@ const TYPE_ICONS: Record<string, React.ElementType> = {
 }
 
 export default function NotificationsPage() {
+  const { success, error } = useToast()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(false)
@@ -35,6 +37,7 @@ export default function NotificationsPage() {
     channel: "IN_APP" as "IN_APP" | "EMAIL",
     scheduledFor: new Date().toISOString(),
   })
+  const [creating, setCreating] = useState(false)
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -42,13 +45,15 @@ export default function NotificationsPage() {
       if (res.ok) {
         const data = await res.json()
         setNotifications(data)
+      } else {
+        error("Failed to load notifications", "Please check your connection.")
       }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [error])
 
   useEffect(() => {
     fetchNotifications()
@@ -56,40 +61,73 @@ export default function NotificationsPage() {
 
   const markRead = async (id: string, read: boolean) => {
     try {
-      await fetch("/api/notifications", {
+      const res = await fetch("/api/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, read }),
       })
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read } : n))
-      )
+      if (res.ok) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, read } : n))
+        )
+      } else {
+        error("Failed to update notification", "Please try again.")
+      }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const addNotification = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!form.title.trim()) {
+      error("Missing title", "Please enter a reminder title.")
+      return
+    }
+    if (!form.scheduledFor) {
+      error("Missing date", "Please select a scheduled date and time.")
+      return
+    }
+    setCreating(true)
     try {
       const res = await fetch("/api/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          // datetime-local inputs omit seconds/timezone, which zod's
+          // datetime() rejects — normalize to a full UTC ISO string.
+          scheduledFor: new Date(form.scheduledFor).toISOString(),
+        }),
       })
-      if (res.ok) {
-        setForm({
-          title: "",
-          message: "",
-          type: "REMINDER",
-          channel: "IN_APP",
-          scheduledFor: new Date().toISOString(),
-        })
-        setOpenForm(false)
-        fetchNotifications()
+      const contentType = res.headers.get("content-type") ?? ""
+      if (!res.ok || !contentType.includes("application/json")) {
+        if (res.status === 401 || res.status === 302) {
+          error("Not signed in", "Please sign in to add reminders.")
+        } else {
+          error("Failed to add reminder", `Server returned ${res.status}.`)
+        }
+        return
       }
+      const data = await res.json()
+      if (data.error) {
+        error("Failed to add reminder", String(data.error))
+        return
+      }
+      setForm({
+        title: "",
+        message: "",
+        type: "REMINDER",
+        channel: "IN_APP",
+        scheduledFor: new Date().toISOString(),
+      })
+      setOpenForm(false)
+      fetchNotifications()
+      success("Reminder scheduled", "Your reminder has been created.")
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -199,8 +237,12 @@ export default function NotificationsPage() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-4 py-2 text-sm">
-                Schedule
+              <button
+                type="submit"
+                disabled={creating}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {creating ? "Scheduling…" : "Schedule"}
               </button>
             </div>
           </form>

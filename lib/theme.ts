@@ -252,20 +252,30 @@ export function getCurrentMonthTheme(now: Date = new Date()): MonthTheme {
   return getThemeForMonth(now.getMonth())
 }
 
-export function applyThemeToDOM(theme: MonthTheme) {
+export function applyThemeToDOM(theme: MonthTheme, darkMode = false) {
   if (typeof document === "undefined") return
   const root = document.documentElement
   const c = theme.colors
+
+  // When dark mode is on, override surface colors with dark values while
+  // keeping the theme's primary/accent/secondary brand colors.
+  const bg = darkMode ? "#020617" : c.bg
+  const bgSecondary = darkMode ? "#0f172a" : c.bgSecondary
+  const text = darkMode ? "#f8fafc" : c.text
+  const textMuted = darkMode ? "#94a3b8" : c.textMuted
+  const border = darkMode ? "#1e293b" : c.border
+
   root.style.setProperty("--theme-primary", c.primary)
   root.style.setProperty("--theme-secondary", c.secondary)
   root.style.setProperty("--theme-accent", c.accent)
-  root.style.setProperty("--theme-bg", c.bg)
-  root.style.setProperty("--theme-bg-secondary", c.bgSecondary)
-  root.style.setProperty("--theme-text", c.text)
-  root.style.setProperty("--theme-text-muted", c.textMuted)
-  root.style.setProperty("--theme-border", c.border)
+  root.style.setProperty("--theme-bg", bg)
+  root.style.setProperty("--theme-bg-secondary", bgSecondary)
+  root.style.setProperty("--theme-text", text)
+  root.style.setProperty("--theme-text-muted", textMuted)
+  root.style.setProperty("--theme-border", border)
   root.style.setProperty("--theme-gradient", c.gradient)
   root.setAttribute("data-theme", theme.title)
   root.setAttribute("data-month", theme.name)
   root.setAttribute("data-theme-element", theme.element)
+  root.setAttribute("data-dark-mode", String(darkMode))
 }

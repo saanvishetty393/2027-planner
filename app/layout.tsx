@@ -25,7 +25,7 @@ export default async function RootLayout({
         <Providers session={session}>
           <div className="flex h-screen h-full">
             <Sidebar />
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 flex flex-col lg:pl-[var(--sidebar-width)]">
               <Navbar session={session} />
               <main className="flex-1 overflow-y-auto bg-theme-bg p-6 md:p-8 min-h-0">
                 {children}
