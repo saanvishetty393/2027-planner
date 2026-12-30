@@ -1,23 +1,23 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
+import { useEffect, useState } from "react"
 import { Moon, Sun, Palette, ShieldCheck, Link2, RotateCcw } from "lucide-react"
-import { getCurrentMonthTheme, applyThemeToDOM } from "@/lib/theme"
+import { getCurrentMonthTheme } from "@/lib/theme"
+import { useToast } from "@/components/ui/toast"
 
 export default function SettingsPage() {
   const { data: session } = useSession()
   const [darkMode, setDarkMode] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  const { success } = useToast()
 
   useEffect(() => {
-    setMounted(true)
     const stored = localStorage.getItem("planner-dark-mode")
     if (stored !== null) {
-      setDarkMode(stored === "true")
-      updateDarkMode(stored === "true")
+      const next = stored === "true"
+      setDarkMode(next)
+      updateDarkMode(next)
     } else {
-      // Follow system preference
       const prefersDark = window.matchMedia(
         "(prefers-color-scheme: dark)"
       ).matches
@@ -31,6 +31,10 @@ export default function SettingsPage() {
     setDarkMode(next)
     updateDarkMode(next)
     localStorage.setItem("planner-dark-mode", String(next))
+    success(
+      next ? "Dark mode enabled" : "Light mode enabled",
+      "Appearance preference saved"
+    )
   }
 
   const updateDarkMode = (on: boolean) => {
@@ -42,8 +46,6 @@ export default function SettingsPage() {
   }
 
   const theme = getCurrentMonthTheme()
-
-  if (!mounted) return null
 
   return (
     <div className="space-y-6 animate-fade-in">

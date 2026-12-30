@@ -88,9 +88,7 @@ export default async function DashboardPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-theme-text">
-            Dashboard
-          </h1>
+          <h1 className="text-3xl font-bold text-theme-text">Dashboard</h1>
           <p className="text-theme-text-muted">
             Welcome back. Here&apos;s your 2027 overview for{" "}
             <span className="font-semibold capitalize flex items-center gap-1">
@@ -122,7 +120,7 @@ export default async function DashboardPage() {
             <Link
               key={card.title}
               href={card.href}
-              className="glass-card p-5 rounded-xl hover:shadow-lg transition-shadow group"
+              className="card p-5 rounded-xl hover:border-theme-accent/50 transition-colors group"
             >
               <div className="flex items-center justify-between">
                 <div>

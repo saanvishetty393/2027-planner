@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus } from "lucide-react"
-import { eventSchema } from "@/lib/validations"
+import { Dialog } from "@/components/ui/dialog"
+import { useToast } from "@/components/ui/toast"
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -23,11 +24,13 @@ interface CalendarEvent {
 type View = "month" | "week" | "day"
 
 export default function CalendarPage() {
+  const { success, error } = useToast()
   const [view, setView] = useState<View>("month")
   const [focusDate, setFocusDate] = useState(new Date())
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState({
     title: "",
     type: "EVENT" as "EXAM" | "EVENT" | "BIRTHDAY",
@@ -52,13 +55,15 @@ export default function CalendarPage() {
       if (res.ok) {
         const data = await res.json()
         setEvents(data)
+      } else {
+        error("Failed to load events", "Please check your connection.")
       }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     } finally {
       setLoading(false)
     }
-  }, [focusDate])
+  }, [focusDate, error])
 
   useEffect(() => {
     fetchEvents()
@@ -67,7 +72,6 @@ export default function CalendarPage() {
   const year = focusDate.getFullYear()
   const month = focusDate.getMonth()
 
-  // Days in current month
   const firstDayOfMonth = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const prevMonthDays = new Date(year, month, 0).getDate()
@@ -126,20 +130,25 @@ export default function CalendarPage() {
         setForm({ title: "", type: "EVENT", date: new Date().toISOString().split("T")[0], startTime: "09:00", endTime: "10:00", location: "", description: "" })
         setOpenForm(false)
         fetchEvents()
+        success("Event added", "Your event has been saved.")
+      } else {
+        error("Failed to add event", "Please try again.")
       }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const deleteEvent = async (id: string) => {
-    if (!confirm("Delete this event?")) return
+    setEvents((prev) => prev.filter((e) => e.id !== id))
     try {
       await fetch(`/api/events?id=${id}`, { method: "DELETE" })
+      success("Event deleted", "The event has been removed.")
     } catch {
-      // silent
+      fetchEvents()
+      error("Failed to delete event", "Please try again.")
     }
-    setEvents((prev) => prev.filter((e) => e.id !== id))
+    setDeleteId(null)
   }
 
   const prevMonth = () => setFocusDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))
@@ -148,11 +157,16 @@ export default function CalendarPage() {
 
   const isSameDay = (d1: Date, d2: Date) => d1.toDateString() === d2.toDateString()
 
-  if (loading) return (
-    <div className="flex h-full items-center justify-center text-theme-text-muted">
-      Loading calendar…
-    </div>
-  )
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-theme-text-muted">
+          <div className="skeleton w-24 h-24 rounded-full" />
+          <p className="text-sm font-medium animate-pulse">Loading calendar…</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -210,9 +224,7 @@ export default function CalendarPage() {
           <form onSubmit={addEvent} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Title
-                </label>
+                <label className="input-label">Title</label>
                 <input
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -221,17 +233,15 @@ export default function CalendarPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Type
-                </label>
+                <label className="input-label">Type</label>
                 <select
                   value={form.type}
                   onChange={(e) =>
-                  setForm({
-                    ...form,
-                    type: e.target.value as "EXAM" | "EVENT" | "BIRTHDAY",
-                  })
-                }
+                    setForm({
+                      ...form,
+                      type: e.target.value as "EXAM" | "EVENT" | "BIRTHDAY",
+                    })
+                  }
                   className="input-field"
                 >
                   <option value="EVENT">Event</option>
@@ -240,9 +250,7 @@ export default function CalendarPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Date
-                </label>
+                <label className="input-label">Date</label>
                 <input
                   type="date"
                   value={form.date}
@@ -263,9 +271,7 @@ export default function CalendarPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Start time
-                </label>
+                <label className="input-label">Start time</label>
                 <input
                   type="time"
                   value={form.startTime}
@@ -274,9 +280,7 @@ export default function CalendarPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  End time
-                </label>
+                <label className="input-label">End time</label>
                 <input
                   type="time"
                   value={form.endTime}
@@ -286,9 +290,7 @@ export default function CalendarPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Location
-              </label>
+              <label className="input-label">Location</label>
               <input
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
@@ -297,9 +299,7 @@ export default function CalendarPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Description
-              </label>
+              <label className="input-label">Description</label>
               <textarea
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -430,7 +430,7 @@ export default function CalendarPage() {
                             <span className="text-sm text-theme-text">{e.title}</span>
                           </div>
                           <button
-                            onClick={() => deleteEvent(e.id)}
+                            onClick={() => setDeleteId(e.id)}
                             className="p-1 text-theme-text-muted hover:text-red-500"
                           >
                             <span className="sr-only">Delete</span>
@@ -486,7 +486,6 @@ export default function CalendarPage() {
                 {wd}
               </div>
             ))}
-            {/* Get the week containing focusDate */}
             {(() => {
               const startOfWeek = new Date(focusDate)
               startOfWeek.setDate(focusDate.getDate() - focusDate.getDay())
@@ -519,13 +518,13 @@ export default function CalendarPage() {
                         <div
                           key={e.id}
                           className="p-2 rounded-lg border border-theme-border bg-theme-bg-secondary cursor-pointer hover:bg-theme-accent/20 transition-colors group"
-                          onClick={() => deleteEvent(e.id)}
+                          onClick={() => setDeleteId(e.id)}
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${typeColor(e.type)}`}>
                               {e.type}
                             </span>
-                                                      </div>
+                          </div>
                           <p className="text-sm font-medium text-theme-text line-clamp-1 truncate">
                             {e.title}
                           </p>
@@ -595,7 +594,7 @@ export default function CalendarPage() {
                       {e.location && <p className="text-xs text-theme-text-muted">{e.location}</p>}
                     </div>
                     <button
-                      onClick={() => deleteEvent(e.id)}
+                      onClick={() => setDeleteId(e.id)}
                       className="opacity-0 group-hover:opacity-100 p-1 text-theme-text-muted hover:text-red-500"
                     >
                       ×
@@ -607,6 +606,18 @@ export default function CalendarPage() {
           </div>
         </div>
       )}
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="Delete event?"
+        description="This event will be permanently removed from your calendar."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => deleteEvent(deleteId!)}
+      />
     </div>
   )
 }

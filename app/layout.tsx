@@ -5,6 +5,7 @@ import "@/app/globals.css"
 import { Providers } from "@/components/providers"
 import { Sidebar } from "@/components/layout/Sidebar"
 import { Navbar } from "@/components/layout/Navbar"
+import { ToastContainer } from "@/components/ui/toast"
 
 export const metadata: Metadata = {
   title: "2027 Planner",
@@ -32,6 +33,7 @@ export default async function RootLayout({
             </div>
           </div>
         </Providers>
+        <ToastContainer />
       </body>
     </html>
   )

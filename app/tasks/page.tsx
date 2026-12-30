@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, Clock, Calendar as CalendarIcon } from "lucide-react"
-import { taskSchema } from "@/lib/validations"
+import { Plus, Trash2, Clock, Calendar as CalendarIcon, Save, X } from "lucide-react"
+import { Dialog } from "@/components/ui/dialog"
+import { useToast } from "@/components/ui/toast"
 
 interface DailyTask {
   id: string
@@ -15,9 +16,11 @@ interface DailyTask {
 }
 
 export default function TasksPage() {
+  const { success, error } = useToast()
   const [tasks, setTasks] = useState<DailyTask[]>([])
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const [filterDate, setFilterDate] = useState("")
   const [form, setForm] = useState({
     title: "",
@@ -37,11 +40,11 @@ export default function TasksPage() {
         setTasks(data)
       }
     } catch {
-      // silent
+      error("Failed to load tasks", "Please check your connection.")
     } finally {
       setLoading(false)
     }
-  }, [filterDate])
+  }, [filterDate, error])
 
   useEffect(() => {
     fetchTasks()
@@ -62,45 +65,62 @@ export default function TasksPage() {
         setForm({ title: "", description: "", date: new Date().toISOString().split("T")[0], isAllDay: true, time: "" })
         setOpenForm(false)
         fetchTasks()
+        success("Task added", "Your task has been created.")
+      } else {
+        error("Failed to add task", "Please try again.")
       }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const toggleTask = async (id: string, completed: boolean) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, completed } : t)))
     try {
-      await fetch("/api/tasks", {
+      const res = await fetch("/api/tasks", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, completed }),
       })
+      if (!res.ok) {
+        fetchTasks()
+        error("Failed to update task", "Please try again.")
+      } else {
+        success("Task updated", completed ? "Marked as complete" : "Marked as incomplete")
+      }
     } catch {
-      // silent
+      fetchTasks()
+      error("Connection error", "Could not reach the server.")
     }
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, completed } : t)))
   }
 
   const deleteTask = async (id: string) => {
-    if (!confirm("Delete this task?")) return
+    setTasks((prev) => prev.filter((t) => t.id !== id))
     try {
       await fetch(`/api/tasks?id=${id}`, { method: "DELETE" })
+      success("Task deleted", "The task has been removed.")
     } catch {
-      // silent
+      fetchTasks()
+      error("Failed to delete task", "Please try again.")
     }
-    setTasks((prev) => prev.filter((t) => t.id !== id))
+    setDeleteId(null)
   }
 
   const completedCount = tasks.filter((t) => t.completed).length
 
-  if (loading) return (
-    <div className="flex h-full items-center justify-center text-theme-text-muted">
-      Loading your tasks…
-    </div>
-  )
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-theme-text-muted">
+          <div className="skeleton w-24 h-24 rounded-full" />
+          <p className="text-sm font-medium animate-pulse">Loading your tasks…</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6 animate-slide-up">
+    <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-theme-text">Daily Tasks</h1>
@@ -122,9 +142,7 @@ export default function TasksPage() {
           <form onSubmit={addTask} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Date
-                </label>
+                <label className="input-label">Date</label>
                 <input
                   type="date"
                   value={form.date}
@@ -146,9 +164,7 @@ export default function TasksPage() {
                 </label>
               </div>
               <div className={!form.isAllDay ? "block" : "hidden"}>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Time
-                </label>
+                <label className="input-label">Time</label>
                 <input
                   type="time"
                   value={form.time}
@@ -158,9 +174,7 @@ export default function TasksPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Title
-              </label>
+              <label className="input-label">Title</label>
               <input
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -169,9 +183,7 @@ export default function TasksPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Description
-              </label>
+              <label className="input-label">Description</label>
               <textarea
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -220,7 +232,7 @@ export default function TasksPage() {
           tasks.map((task) => (
             <div
               key={task.id}
-              className="glass-card p-4 rounded-xl border border-theme-border flex items-center justify-between group"
+              className="card p-4 rounded-xl border border-theme-border flex items-center justify-between group"
             >
               <div className="flex items-center gap-3 flex-1">
                 <input
@@ -253,7 +265,7 @@ export default function TasksPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => deleteTask(task.id)}
+                  onClick={() => setDeleteId(task.id)}
                   className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted hover:text-red-500 transition-colors"
                 >
                   <Trash2 size={16} />
@@ -263,6 +275,18 @@ export default function TasksPage() {
           ))
         )}
       </div>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="Delete task?"
+        description="This task will be permanently removed."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => deleteTask(deleteId!)}
+      />
     </div>
   )
 }

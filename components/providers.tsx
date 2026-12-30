@@ -1,18 +1,15 @@
 "use client"
 
 import { SessionProvider } from "next-auth/react"
-import { useEffect, useState } from "react"
-import { getCurrentMonthTheme, applyThemeToDOM } from "@/lib/theme"
+import { useEffect } from "react"
+import { applyThemeToDOM, getCurrentMonthTheme } from "@/lib/theme"
 
 export function Providers({ children, session }: { children: React.ReactNode; session: any }) {
-  const [mounted, setMounted] = useState(false)
-
+  // Apply theme immediately on mount without delaying render
   useEffect(() => {
-    setMounted(true)
     applyThemeToDOM(getCurrentMonthTheme())
   }, [])
 
-  if (!mounted) return <>{children}</>
   return (
     <SessionProvider session={session}>
       {children}

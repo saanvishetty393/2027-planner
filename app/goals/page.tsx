@@ -9,9 +9,11 @@ import {
   ChevronRight,
   Edit2,
   Target,
+  Save,
+  X,
 } from "lucide-react"
-import { goalSchema, type GoalInput } from "@/lib/validations"
-import { getLocal, setLocal, markSynced } from "@/lib/sync"
+import { Dialog } from "@/components/ui/dialog"
+import { useToast } from "@/components/ui/toast"
 
 const CATEGORIES = [
   "Skills",
@@ -32,11 +34,23 @@ interface GoalWithMilestones {
   milestones: Array<{ id: string; title: string; completed: boolean }>
 }
 
+interface GoalInput {
+  category: string
+  title: string
+  description: string
+  targetDate: string
+  progressPercentage: number
+}
+
 export default function GoalsPage() {
   const router = useRouter()
+  const { success, error } = useToast()
   const [goals, setGoals] = useState<GoalWithMilestones[]>([])
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [milestoneGoalId, setMilestoneGoalId] = useState<string | null>(null)
+  const [milestoneTitle, setMilestoneTitle] = useState("")
   const [form, setForm] = useState<GoalInput>({
     category: "Health",
     title: "",
@@ -44,7 +58,6 @@ export default function GoalsPage() {
     targetDate: "",
     progressPercentage: 0,
   })
-  const [editingId, setEditingId] = useState<string | null>(null)
 
   const fetchGoals = useCallback(async () => {
     try {
@@ -52,19 +65,13 @@ export default function GoalsPage() {
       if (res.ok) {
         const data = await res.json()
         setGoals(data)
-        setLocal("goals", data)
-        markSynced("goals")
-      } else {
-        const local = getLocal<GoalWithMilestones[]>("goals", [])
-        setGoals(local)
       }
     } catch {
-      const local = getLocal<GoalWithMilestones[]>("goals", [])
-      setGoals(local)
+      error("Failed to load goals", "Please check your connection.")
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [error])
 
   useEffect(() => {
     fetchGoals()
@@ -73,7 +80,10 @@ export default function GoalsPage() {
   const createGoal = async (e: React.FormEvent) => {
     e.preventDefault()
     const target = new Date(form.targetDate)
-    if (isNaN(target.getTime())) return
+    if (isNaN(target.getTime())) {
+      error("Invalid date", "Please select a valid target date.")
+      return
+    }
     try {
       const res = await fetch("/api/goals", {
         method: "POST",
@@ -84,74 +94,100 @@ export default function GoalsPage() {
         setForm({ category: "Health", title: "", description: "", targetDate: "", progressPercentage: 0 })
         setOpenForm(false)
         fetchGoals()
+        success("Goal created", "Your goal has been added.")
+      } else {
+        error("Failed to create goal", "Please try again.")
       }
     } catch {
-      // optimistic local fallback
-      const newGoal: GoalWithMilestones = {
-        id: "local_" + Date.now(),
-        ...form,
-        targetDate: form.targetDate,
-        progressPercentage: 0,
-        completed: false,
-        milestones: [],
-      }
-      setGoals((prev) => [newGoal, ...prev])
-      setLocal("goals", [newGoal, ...goals])
-      setOpenForm(false)
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const toggleGoal = async (id: string, completed: boolean) => {
+    // Optimistic update
+    setGoals((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, completed } : g))
+    )
     try {
-      await fetch(`/api/goals/${id}`, {
+      const res = await fetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ completed }),
       })
+      if (!res.ok) {
+        fetchGoals() // Revert on failure
+        error("Failed to update goal", "Please try again.")
+      } else {
+        success("Goal updated", completed ? "Marked as complete" : "Marked as incomplete")
+      }
     } catch {
-      // optimistic
+      fetchGoals()
+      error("Connection error", "Could not reach the server.")
     }
-    setGoals((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, completed } : g))
-    )
-    fetchGoals()
   }
 
   const deleteGoal = async (id: string) => {
-    if (!confirm("Delete this goal and its milestones?")) return
+    setGoals((prev) => prev.filter((g) => g.id !== id))
     try {
       await fetch(`/api/goals/${id}`, { method: "DELETE" })
+      success("Goal deleted", "The goal and its milestones were removed.")
     } catch {
-      // optimistic
+      fetchGoals()
+      error("Failed to delete goal", "Please try again.")
     }
-    setGoals((prev) => prev.filter((g) => g.id !== id))
-    fetchGoals()
+    setDeleteId(null)
   }
 
   const toggleMilestone = async (goalId: string, milestoneId: string, completed: boolean) => {
+    setGoals((prev) =>
+      prev.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              milestones: g.milestones.map((m) =>
+                m.id === milestoneId ? { ...m, completed } : m
+              ),
+            }
+          : g
+      )
+    )
     try {
-      await fetch("/api/milestones", {
+      const res = await fetch("/api/milestones", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: milestoneId, completed }),
       })
+      if (!res.ok) {
+        fetchGoals()
+        error("Failed to update milestone", "Please try again.")
+      } else {
+        success("Milestone updated", completed ? "Completed!" : "Reopened")
+      }
     } catch {
-      // optimistic
+      fetchGoals()
+      error("Connection error", "Could not reach the server.")
     }
-    fetchGoals()
   }
 
-  const addMilestone = async (goalId: string, title: string) => {
+  const addMilestone = async () => {
+    if (!milestoneGoalId || !milestoneTitle.trim()) return
     try {
-      await fetch("/api/milestones", {
+      const res = await fetch("/api/milestones", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goalId, title }),
+        body: JSON.stringify({ goalId: milestoneGoalId, title: milestoneTitle }),
       })
+      if (res.ok) {
+        fetchGoals()
+        setMilestoneGoalId(null)
+        setMilestoneTitle("")
+        success("Milestone added", "New milestone created.")
+      } else {
+        error("Failed to add milestone", "Please try again.")
+      }
     } catch {
-      // optimistic handled by refetch
+      error("Connection error", "Could not reach the server.")
     }
-    fetchGoals()
   }
 
   const categoryColor = (cat: string) => {
@@ -165,11 +201,16 @@ export default function GoalsPage() {
     return map[cat] || "bg-theme-border text-theme-text-muted"
   }
 
-  if (loading) return (
-    <div className="flex h-full items-center justify-center text-theme-text-muted">
-      Loading your goals…
-    </div>
-  )
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-theme-text-muted">
+          <div className="skeleton w-24 h-24 rounded-full" />
+          <p className="text-sm font-medium animate-pulse">Loading your goals…</p>
+        </div>
+      </div>
+    )
+  }
 
   const goalsByCategory = CATEGORIES.map((cat) => ({
     cat,
@@ -177,7 +218,7 @@ export default function GoalsPage() {
   }))
 
   return (
-    <div className="space-y-6 animate-slide-up">
+    <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-theme-text">Goals</h1>
@@ -195,29 +236,23 @@ export default function GoalsPage() {
 
       {/* Add goal form */}
       {openForm && (
-        <div className="glass-card p-5 rounded-xl space-y-4 border border-theme-border">
+        <div className="glass-card p-5 rounded-xl border border-theme-border space-y-4">
           <form onSubmit={createGoal} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Category
-                </label>
+                <label className="input-label">Category</label>
                 <select
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
                   className="input-field"
                 >
                   {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+                    <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Target date (3-month deadline)
-                </label>
+                <label className="input-label">Target date (3-month deadline)</label>
                 <input
                   type="date"
                   value={form.targetDate}
@@ -227,9 +262,7 @@ export default function GoalsPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Goal title
-              </label>
+              <label className="input-label">Goal title</label>
               <input
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -238,9 +271,7 @@ export default function GoalsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Description
-              </label>
+              <label className="input-label">Description</label>
               <textarea
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -268,9 +299,7 @@ export default function GoalsPage() {
         {goalsByCategory.map(({ cat, items }) => (
           <section key={cat} className="col-span-1">
             <div className="flex items-center gap-2 mb-4">
-              <span
-                className={`px-2 py-1 rounded text-xs font-bold ${categoryColor(cat)}`}
-              >
+              <span className={`px-2 py-1 rounded text-xs font-bold ${categoryColor(cat)}`}>
                 {cat}
               </span>
               {items.length > 0 && (
@@ -286,10 +315,7 @@ export default function GoalsPage() {
                 </p>
               )}
               {items.map((goal) => (
-                <div
-                  key={goal.id}
-                  className="glass-card p-4 rounded-xl border border-theme-border hover:border-theme-accent/50 transition-colors group"
-                >
+                <div key={goal.id} className="card p-4 rounded-xl hover:border-theme-accent/50 transition-colors group">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <input
@@ -303,7 +329,7 @@ export default function GoalsPage() {
                       </h3>
                     </div>
                     <button
-                      onClick={() => deleteGoal(goal.id)}
+                      onClick={() => setDeleteId(goal.id)}
                       className="opacity-0 group-hover:opacity-100 p-1.5 rounded hover:bg-theme-border text-theme-text-muted transition-opacity"
                       title="Delete"
                     >
@@ -329,8 +355,8 @@ export default function GoalsPage() {
                       />
                     </div>
                   </div>
-                  <p className="text-xs text-theme-text-muted mb-3">
-                    <Target size={14} className="mr-1" />
+                  <p className="text-xs text-theme-text-muted mb-3 flex items-center gap-1">
+                    <Target size={14} />
                     Target:{" "}
                     {new Date(goal.targetDate).toLocaleDateString(undefined, {
                       month: "short",
@@ -347,26 +373,21 @@ export default function GoalsPage() {
                       </span>
                       <button
                         onClick={() => {
-                          const title = prompt("Milestone title?")
-                          if (title) addMilestone(goal.id, title)
+                          setMilestoneGoalId(goal.id)
+                          setMilestoneTitle("")
                         }}
-                        className="text-xs text-theme-primary hover:underline"
+                        className="text-xs text-theme-primary hover:underline font-medium"
                       >
                         + Add milestone
                       </button>
                     </div>
                     <div className="space-y-1">
                       {goal.milestones.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex items-center gap-2"
-                        >
+                        <div key={m.id} className="flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={m.completed}
-                            onChange={() =>
-                              toggleMilestone(goal.id, m.id, !m.completed)
-                            }
+                            onChange={() => toggleMilestone(goal.id, m.id, !m.completed)}
                             className="checkbox"
                           />
                           <span className={`text-sm ${m.completed ? "line-through text-theme-text-muted" : "text-theme-text-muted"}`}>
@@ -374,6 +395,29 @@ export default function GoalsPage() {
                           </span>
                         </div>
                       ))}
+                      {milestoneGoalId === goal.id && (
+                        <div className="flex items-center gap-2 pt-2">
+                          <input
+                            value={milestoneTitle}
+                            onChange={(e) => setMilestoneTitle(e.target.value)}
+                            placeholder="Milestone title"
+                            className="input-field text-sm flex-1"
+                          />
+                          <button
+                            onClick={addMilestone}
+                            disabled={!milestoneTitle.trim()}
+                            className="btn-primary px-3 py-2 text-xs"
+                          >
+                            <Save size={14} />
+                          </button>
+                          <button
+                            onClick={() => setMilestoneGoalId(null)}
+                            className="btn-ghost px-3 py-2 text-xs text-theme-text-muted"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -387,6 +431,18 @@ export default function GoalsPage() {
         Tip: Milestones auto-update your goal&apos;s progress percentage. Aim for a
         3-month deadline per goal.
       </div>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="Delete goal?"
+        description="This will permanently remove the goal and all its milestones. This cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => deleteGoal(deleteId!)}
+      />
     </div>
   )
 }

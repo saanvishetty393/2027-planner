@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import { Plus, Trash2, AlertTriangle } from "lucide-react"
-import { attendanceSchema } from "@/lib/validations"
+import { Plus, Trash2, AlertTriangle, Save, X } from "lucide-react"
+import { Dialog } from "@/components/ui/dialog"
+import { useToast } from "@/components/ui/toast"
 
 interface AttendanceRecord {
   id: string
@@ -14,9 +15,11 @@ interface AttendanceRecord {
 }
 
 export default function AttendancePage() {
+  const { success, error } = useToast()
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState({
     subject: "",
     totalClasses: 0,
@@ -31,11 +34,11 @@ export default function AttendancePage() {
         setRecords(data)
       }
     } catch {
-      // silent
+      error("Failed to load attendance", "Please check your connection.")
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [error])
 
   useEffect(() => {
     fetchRecords()
@@ -53,33 +56,44 @@ export default function AttendancePage() {
         setForm({ subject: "", totalClasses: 0, attendedClasses: 0 })
         setOpenForm(false)
         fetchRecords()
+        success("Subject added", "Attendance tracking started.")
+      } else {
+        error("Failed to add subject", "Please try again.")
       }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const updateRecord = async (id: string, field: string, value: number) => {
     try {
-      await fetch("/api/attendance", {
+      const res = await fetch("/api/attendance", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, [field]: value }),
       })
-      fetchRecords()
+      if (!res.ok) {
+        fetchRecords()
+        error("Failed to update attendance", "Please try again.")
+      } else {
+        success("Attendance updated", "Record saved.")
+      }
     } catch {
-      // silent
+      fetchRecords()
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const deleteRecord = async (id: string) => {
-    if (!confirm("Remove this subject?")) return
+    setRecords((prev) => prev.filter((r) => r.id !== id))
     try {
       await fetch(`/api/attendance?id=${id}`, { method: "DELETE" })
+      success("Subject removed", "Attendance record deleted.")
     } catch {
-      // silent
+      fetchRecords()
+      error("Failed to delete subject", "Please try again.")
     }
-    setRecords((prev) => prev.filter((r) => r.id !== id))
+    setDeleteId(null)
   }
 
   const totalAttended = records.reduce((s, r) => s + r.attendedClasses, 0)
@@ -95,14 +109,19 @@ export default function AttendancePage() {
   const summaryLabelClass = flaggedCount > 0 ? "text-red-800" : "text-theme-primary"
   const summaryValueClass = flaggedCount > 0 ? "text-red-700" : "text-theme-accent"
 
-  if (loading) return (
-    <div className="flex h-full items-center justify-center text-theme-text-muted">
-      Loading attendance…
-    </div>
-  )
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-theme-text-muted">
+          <div className="skeleton w-24 h-24 rounded-full" />
+          <p className="text-sm font-medium animate-pulse">Loading attendance…</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6 animate-slide-up">
+    <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-theme-text">Attendance</h1>
@@ -124,9 +143,7 @@ export default function AttendancePage() {
           <form onSubmit={addRecord} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Subject
-                </label>
+                <label className="input-label">Subject</label>
                 <input
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
@@ -135,9 +152,7 @@ export default function AttendancePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Total classes
-                </label>
+                <label className="input-label">Total classes</label>
                 <input
                   type="number"
                   value={form.totalClasses}
@@ -148,9 +163,7 @@ export default function AttendancePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Classes attended
-                </label>
+                <label className="input-label">Classes attended</label>
                 <input
                   type="number"
                   value={form.attendedClasses}
@@ -302,7 +315,7 @@ export default function AttendancePage() {
                     </td>
                     <td className="py-4 text-right">
                       <button
-                        onClick={() => deleteRecord(r.id)}
+                        onClick={() => setDeleteId(r.id)}
                         className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted hover:text-red-500 transition-colors"
                       >
                         <Trash2 size={16} />
@@ -329,6 +342,18 @@ export default function AttendancePage() {
           </p>
         </div>
       )}
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="Remove subject?"
+        description="This attendance record will be permanently deleted."
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => deleteRecord(deleteId!)}
+      />
     </div>
   )
 }

@@ -5,12 +5,14 @@ import {
   Plus,
   Trash2,
   Clock,
-  RefreshCw,
   Dumbbell as DumbbellIcon,
   Activity,
   Award,
+  Save,
+  X,
 } from "lucide-react"
-import { exerciseSchema } from "@/lib/validations"
+import { Dialog } from "@/components/ui/dialog"
+import { useToast } from "@/components/ui/toast"
 
 const DAYS = [
   { key: 0, name: "Sun" },
@@ -42,9 +44,11 @@ const TYPE_ICONS: IconMap = {
 }
 
 export default function ExercisePage() {
+  const { success, error } = useToast()
   const [plans, setPlans] = useState<ExercisePlan[]>([])
   const [loading, setLoading] = useState(true)
   const [openForm, setOpenForm] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState({
     dayOfWeek: 1,
     title: "",
@@ -61,11 +65,11 @@ export default function ExercisePage() {
         setPlans(data)
       }
     } catch {
-      // silent
+      error("Failed to load exercise plan", "Please check your connection.")
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [error])
 
   useEffect(() => {
     fetchPlans()
@@ -83,36 +87,47 @@ export default function ExercisePage() {
         setForm({ dayOfWeek: 1, title: "", time: "07:00", duration: 45, type: "Gym" })
         setOpenForm(false)
         fetchPlans()
+        success("Session added", "Exercise plan saved.")
+      } else {
+        error("Failed to add session", "Please try again.")
       }
     } catch {
-      // silent
+      error("Connection error", "Could not reach the server.")
     }
   }
 
   const togglePlan = async (id: string, completed: boolean) => {
+    setPlans((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, isCompleted: completed } : p))
+    )
     try {
-      await fetch("/api/exercise", {
+      const res = await fetch("/api/exercise", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, isCompleted: completed }),
       })
+      if (!res.ok) {
+        fetchPlans()
+        error("Failed to update session", "Please try again.")
+      } else {
+        success("Session updated", completed ? "Marked as complete" : "Marked as incomplete")
+      }
     } catch {
-      // silent
+      fetchPlans()
+      error("Connection error", "Could not reach the server.")
     }
-    setPlans((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, isCompleted: completed } : p))
-    )
-    fetchPlans()
   }
 
   const deletePlan = async (id: string) => {
-    if (!confirm("Remove this exercise?")) return
+    setPlans((prev) => prev.filter((p) => p.id !== id))
     try {
       await fetch(`/api/exercise?id=${id}`, { method: "DELETE" })
+      success("Session removed", "Exercise plan deleted.")
     } catch {
-      // silent
+      fetchPlans()
+      error("Failed to delete session", "Please try again.")
     }
-    setPlans((prev) => prev.filter((p) => p.id !== id))
+    setDeleteId(null)
   }
 
   const plansByDay = DAYS.map((d) => ({
@@ -123,14 +138,19 @@ export default function ExercisePage() {
   const totalThisWeek = plans.length
   const completedThisWeek = plans.filter((p) => p.isCompleted).length
 
-  if (loading) return (
-    <div className="flex h-full items-center justify-center text-theme-text-muted">
-      Loading your exercise plan…
-    </div>
-  )
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-theme-text-muted">
+          <div className="skeleton w-24 h-24 rounded-full" />
+          <p className="text-sm font-medium animate-pulse">Loading your exercise plan…</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6 animate-slide-up">
+    <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-theme-text">Exercise Plan</h1>
@@ -152,9 +172,7 @@ export default function ExercisePage() {
           <form onSubmit={addPlan} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Day
-                </label>
+                <label className="input-label">Day</label>
                 <select
                   value={String(form.dayOfWeek)}
                   onChange={(e) => setForm({ ...form, dayOfWeek: Number(e.target.value) })}
@@ -168,9 +186,7 @@ export default function ExercisePage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Time
-                </label>
+                <label className="input-label">Time</label>
                 <input
                   type="time"
                   value={form.time}
@@ -179,9 +195,7 @@ export default function ExercisePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Duration (min)
-                </label>
+                <label className="input-label">Duration (min)</label>
                 <input
                   type="number"
                   value={form.duration}
@@ -190,9 +204,7 @@ export default function ExercisePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                  Type
-                </label>
+                <label className="input-label">Type</label>
                 <select
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
@@ -208,9 +220,7 @@ export default function ExercisePage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-theme-text-muted mb-1 uppercase">
-                Title
-              </label>
+              <label className="input-label">Title</label>
               <input
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -292,7 +302,7 @@ export default function ExercisePage() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        deletePlan(p.id)
+                        setDeleteId(p.id)
                       }}
                       className="opacity-0 group-hover:opacity-100 p-1 text-theme-text-muted hover:text-red-500"
                     >
@@ -309,6 +319,18 @@ export default function ExercisePage() {
       <div className="text-xs text-theme-text-muted text-center mt-4">
         Sessions repeat weekly by day. Use the date field for one-off workouts.
       </div>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="Remove exercise?"
+        description="This session will be removed from your weekly plan."
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => deletePlan(deleteId!)}
+      />
     </div>
   )
 }
