@@ -4,7 +4,6 @@ import { signOut } from "next-auth/react"
 import { usePathname } from "next/navigation"
 import { LogOut as LogOutIcon } from "lucide-react"
 import Link from "next/link"
-import { getCurrentMonthTheme } from "@/lib/theme"
 
 const PAGE_LABELS: Record<string, string> = {
   "/": "Dashboard",
@@ -30,14 +29,13 @@ export function Navbar({ session }: { session: any }) {
   const pathname = usePathname()
   const user = session?.user
 
-  const theme = getCurrentMonthTheme()
+  const month = new Date().toLocaleDateString(undefined, { month: "long" })
 
   return (
     <header className="h-16 border-b border-theme-border bg-theme-bg-secondary/80 backdrop-blur-sm flex items-center justify-between px-6 z-20">
       <div className="flex items-center gap-4">
-        <span className="flex items-center gap-2 text-xs text-theme-text-muted">
-          <span className="text-theme-primary">{theme.element}</span>
-          <span className="font-medium capitalize">{theme.name}</span>
+        <span className="text-xs font-medium text-theme-text-muted capitalize">
+          {month}
         </span>
         <span className="w-px h-3 bg-theme-border mx-1"></span>
         <span className="text-sm font-medium text-theme-text capitalize">

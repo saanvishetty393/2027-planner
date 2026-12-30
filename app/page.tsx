@@ -1,6 +1,5 @@
 import { getAuthSession } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { getCurrentMonthTheme } from "@/lib/theme"
 import Link from "next/link"
 import {
   CheckCircle,
@@ -22,7 +21,6 @@ interface StatCard {
 
 export default async function DashboardPage() {
   const session = await getAuthSession()
-  const theme = getCurrentMonthTheme()
 
   const userId = session?.user?.id
 
@@ -91,8 +89,8 @@ export default async function DashboardPage() {
           <h1 className="text-3xl font-bold text-theme-text">Dashboard</h1>
           <p className="text-theme-text-muted">
             Welcome back. Here&apos;s your 2027 overview for{" "}
-            <span className="font-semibold capitalize flex items-center gap-1">
-              {theme.element} {theme.name}
+            <span className="font-semibold capitalize">
+              {new Date().toLocaleDateString(undefined, { month: "long" })}
             </span>.
           </p>
         </div>

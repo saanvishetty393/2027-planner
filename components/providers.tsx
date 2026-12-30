@@ -2,14 +2,18 @@
 
 import { SessionProvider } from "next-auth/react"
 import { useEffect } from "react"
-import { applyThemeToDOM, getCurrentMonthTheme } from "@/lib/theme"
 
 export function Providers({ children, session }: { children: React.ReactNode; session: any }) {
-  // Apply theme immediately on mount, respecting saved dark mode preference
+  // Persist dark mode preference on the <html> element. Colors are fixed
+  // white + teal (see app/globals.css), so there is no monthly theme to apply.
   useEffect(() => {
     const stored = localStorage.getItem("planner-dark-mode")
-    const darkMode = stored !== null ? stored === "true" : undefined
-    applyThemeToDOM(getCurrentMonthTheme(), darkMode)
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+    const dark = stored !== null ? stored === "true" : prefersDark
+    const root = document.documentElement
+    if (dark) root.classList.add("dark")
+    else root.classList.remove("dark")
+    localStorage.setItem("planner-dark-mode", String(dark))
   }, [])
 
   return (

@@ -3,7 +3,6 @@
 import { useSession } from "next-auth/react"
 import { useEffect, useState } from "react"
 import { Moon, Sun, Palette, ShieldCheck, Link2, RotateCcw } from "lucide-react"
-import { getCurrentMonthTheme, applyThemeToDOM } from "@/lib/theme"
 import { useToast } from "@/components/ui/toast"
 
 const COLOR_KEY = "planner-custom-colors"
@@ -35,7 +34,7 @@ export default function SettingsPage() {
     }
   }, [])
 
-  // Apply saved custom colors on mount (after monthly theme is applied by Providers)
+  // Apply saved custom colors on mount
   useEffect(() => {
     const saved = localStorage.getItem(COLOR_KEY)
     if (saved) {
@@ -67,9 +66,8 @@ export default function SettingsPage() {
     } else {
       root.classList.remove("dark")
     }
-    // Re-apply theme colors so dark mode actually changes surface colors
-    // (inline theme colors override the .dark CSS class, so we must re-apply)
-    applyThemeToDOM(getCurrentMonthTheme(), on)
+    // Surface colors come from CSS variables (fixed white + teal), which the
+    // .dark class in globals.css overrides automatically.
   }
 
   const applyCustomColors = (colors: CustomColors) => {
@@ -94,12 +92,8 @@ export default function SettingsPage() {
     root.style.removeProperty("--theme-primary")
     root.style.removeProperty("--theme-accent")
     root.style.removeProperty("--theme-bg")
-    // Re-apply monthly theme defaults
-    applyThemeToDOM(getCurrentMonthTheme())
-    success("Colors reset", "Back to monthly theme defaults")
+    success("Colors reset", "Back to default teal palette")
   }
-
-  const theme = getCurrentMonthTheme()
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -151,7 +145,7 @@ export default function SettingsPage() {
               <label className="input-label">Primary</label>
               <input
                 type="color"
-                value={customColors.primary || theme.colors.primary}
+                value={customColors.primary || "#0d9488"}
                 onChange={(e) => handleColorChange("primary", e.target.value)}
                 className="w-full h-10 rounded-lg border-none bg-transparent cursor-pointer"
               />
@@ -160,7 +154,7 @@ export default function SettingsPage() {
               <label className="input-label">Accent</label>
               <input
                 type="color"
-                value={customColors.accent || theme.colors.accent}
+                value={customColors.accent || "#14b8a6"}
                 onChange={(e) => handleColorChange("accent", e.target.value)}
                 className="w-full h-10 rounded-lg border-none bg-transparent cursor-pointer"
               />
@@ -169,7 +163,7 @@ export default function SettingsPage() {
               <label className="input-label">Background</label>
               <input
                 type="color"
-                value={customColors.bg || theme.colors.bg}
+                value={customColors.bg || "#ffffff"}
                 onChange={(e) => handleColorChange("bg", e.target.value)}
                 className="w-full h-10 rounded-lg border-none bg-transparent cursor-pointer"
               />
@@ -185,35 +179,6 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="mb-6">
-          <div className="flex items-center gap-3 mb-2">
-            <Palette size={20} className="text-theme-text-muted" />
-            <span className="font-medium text-theme-text">Monthly theme</span>
-          </div>
-          <p className="text-sm text-theme-text-muted mb-3">
-            The app changes its aesthetic each month based on your sitcom/movie
-            list.
-          </p>
-          <div className="flex items-center gap-3">
-            <div className="text-2xl">{theme.element}</div>
-            <div
-              className="w-10 h-10 rounded-lg border border-theme-border"
-              style={{ background: theme.colors.primary }}
-            />
-            <div>
-              <p className="text-sm font-medium text-theme-text">
-                {theme.name} — {theme.title}
-              </p>
-              <p className="text-xs text-theme-text-muted">
-                {theme.aesthetic}
-              </p>
-            </div>
-          </div>
-          <p className="text-xs text-theme-text-muted mt-2 italic">
-            To customize theme titles and colors: edit lib/theme.ts
-            (MONTHLY_THEMES) with your 12 titles and colors.
-          </p>
-        </div>
       </div>
 
       <div className="glass-card p-5 rounded-xl border border-theme-border">

@@ -5,14 +5,16 @@
 @layer base {
   :root {
     --sidebar-width: 256px; /* open sidebar width (w-64) */
-    --theme-primary: #2563eb;
-    --theme-secondary: #64748b;
-    --theme-accent: #06b6d4;
+    /* Fixed brand colors: white background + teal primary/accent */
+    --theme-primary: #0d9488;
+    --theme-secondary: #2dd4bf;
+    --theme-accent: #14b8a6;
     --theme-bg: #ffffff;
     --theme-bg-secondary: #f8fafc;
     --theme-text: #0f172a;
     --theme-text-muted: #64748b;
     --theme-border: #e2e8f0;
+    --theme-gradient: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
     --theme-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
     --theme-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     --theme-radius: 0.75rem;
