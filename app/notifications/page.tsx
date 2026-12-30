@@ -70,6 +70,7 @@ export default function NotificationsPage() {
         setNotifications((prev) =>
           prev.map((n) => (n.id === id ? { ...n, read } : n))
         )
+        fetchNotifications()
       } else {
         error("Failed to update notification", "Please try again.")
       }
