@@ -82,7 +82,7 @@ export function Sidebar() {
         <div className="flex items-center gap-3">
           {!collapsed && (
             <h1 className="text-lg font-bold tracking-tight">
-              2027<span className="text-theme-accent">Planner</span>
+              SASH's<span className="text-theme-accent"> PA</span>
             </h1>
           )}
           <button

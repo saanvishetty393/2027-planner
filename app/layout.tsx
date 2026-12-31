@@ -8,8 +8,8 @@ import { Navbar } from "@/components/layout/Navbar"
 import { ToastContainer } from "@/components/ui/toast"
 
 export const metadata: Metadata = {
-  title: "2027 Planner",
-  description: "Your interactive 2027 life planner — goals, exercise, tasks, calendar, attendance.",
+  title: "SASH's PA",
+  description: "Your interactive life planner — goals, exercise, tasks, calendar, attendance.",
 }
 
 export default async function RootLayout({
