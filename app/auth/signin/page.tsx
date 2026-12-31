@@ -15,13 +15,9 @@ export default function SignInPage({
       ? "Invalid email or password"
       : error === "Callback"
         ? "Authentication failed. Please try again."
-        : error === "OAuthCallback"
-          ? "Google sign-in failed. Please try again."
-          : error === "OAuthSignIn"
-            ? "Google sign-in failed. Please try again."
-            : error
-              ? "Sign in failed. Please try again."
-              : null
+        : error
+          ? "Sign in failed. Please try again."
+          : null
 
   useEffect(() => {
     fetch("/api/auth/csrf")
@@ -63,25 +59,6 @@ export default function SignInPage({
           )}
         </div>
 
-        {/* Primary proceed button — Google sign in */}
-        <Link
-          href="/api/auth/signin/google?callbackUrl=/"
-          className="w-full flex items-center justify-center gap-3 rounded-xl border border-theme-border bg-theme-gradient px-4 py-4 text-sm font-bold text-theme-text transition-all hover:shadow-lg hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-theme-accent"
-        >
-          Continue with Google
-        </Link>
-
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-theme-border"></span>
-          </div>
-          <div className="relative flex justify-center text-xs uppercase tracking-wider">
-            <span className="px-2 bg-theme-bg-secondary text-theme-text-muted">
-              Or continue with email
-            </span>
-          </div>
-        </div>
-
         <form
           action="/api/auth/callback/credentials"
           method="POST"
@@ -121,13 +98,8 @@ export default function SignInPage({
         </form>
 
         <p className="text-center text-xs text-theme-text-muted">
-          Don't have an account?{" "}
-          <Link
-            href="/api/auth/signin/google?callbackUrl=/"
-            className="text-theme-primary hover:underline font-medium"
-          >
-            Create one
-          </Link>
+          Don't have an account? Signing up with a new email automatically
+          creates your account.
         </p>
       </div>
     </div>

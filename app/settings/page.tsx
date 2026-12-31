@@ -275,7 +275,7 @@ export default function SettingsPage() {
 
             <div className="flex items-center justify-between pt-2 border-t border-theme-border">
               <span className="text-sm text-theme-text-muted">
-                Signed in with Google
+                Signed in with email
               </span>
               <ShieldCheck size={18} className="text-theme-primary" />
             </div>
