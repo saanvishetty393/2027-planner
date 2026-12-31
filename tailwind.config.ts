@@ -26,6 +26,11 @@ const config: Config = {
         "theme-primary": "var(--theme-primary)",
         "theme-secondary": "var(--theme-secondary)",
         "theme-accent": "var(--theme-accent)",
+        // Diary paper aesthetic (mapped to CSS variables above)
+        "journal-paper": "var(--journal-paper)",
+        "journal-border": "var(--journal-paper-border)",
+        "journal-ink": "var(--journal-ink)",
+        "journal-mood": "var(--journal-mood)",
       },
       animation: {
         "fade-in": "fadeIn 0.3s ease-out",

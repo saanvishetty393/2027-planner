@@ -8,6 +8,7 @@ import Link from "next/link"
 const PAGE_LABELS: Record<string, string> = {
   "/": "Dashboard",
   "/goals": "Goals",
+  "/journal": "Journal",
   "/exercise": "Exercise",
   "/tasks": "Tasks",
   "/calendar": "Calendar",
@@ -53,14 +54,25 @@ export function Navbar({ session }: { session: any }) {
               <LogOutIcon size={14} />
               <span>Sign out</span>
             </button>
-            <div className="flex items-center gap-2 ml-2">
-              <span className="text-sm font-medium text-theme-text">
+            <Link
+              href="/settings"
+              className="flex items-center gap-2 ml-2"
+            >
+              <span className="text-sm font-medium text-theme-text hover:underline">
                 {user?.name ?? user?.email ?? "Guest"}
               </span>
-              <div className="h-8 w-8 rounded-full bg-theme-primary flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
-                {(user?.name ?? user?.email ?? "U").charAt(0).toUpperCase()}
-              </div>
-            </div>
+              {user?.image ? (
+                <img
+                  src={user.image}
+                  alt="Avatar"
+                  className="h-8 w-8 rounded-full object-cover border border-theme-border"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-theme-primary flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+                  {(user?.name ?? user?.email ?? "U").charAt(0).toUpperCase()}
+                </div>
+              )}
+            </Link>
           </>
         )}
       </div>

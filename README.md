@@ -9,6 +9,7 @@ A full-stack, interactive 2027 life planner built with **Next.js 14 (App Router)
 - **Daily tasks** — all-day tasks by date with optional time, checkboxes
 - **Calendar** — month, week, and day views; track exams, events & birthdays (no time-slot grid — date/month focused)
 - **Attendance tracker** — university subjects with 85% threshold, low-attendance flags
+- **Journal** — dated diary entries with title, mood, and free-form entry; all entries saved per user
 - **Notifications** — in-app + email (Resend), reminders before and on the day
 - **Monthly aesthetic themes** — colors change per month (configurable in `lib/theme.ts`)
 - **Auth** — Google OAuth via NextAuth.js
@@ -26,6 +27,7 @@ app/
   tasks/               # Daily tasks page
   calendar/            # Calendar (month/week/day)
   attendance/          # Attendance tracker
+  journal/             # Diary / journal entries
   notifications/       # Notifications + reminders
   settings/            # Settings (dark mode, theme, account)
   auth/signin/         # Google sign-in page
@@ -37,6 +39,7 @@ app/
     tasks/route.ts
     events/route.ts
     attendance/route.ts
+    journal/route.ts, journal/[id]/route.ts
     notifications/route.ts
 lib/
   prisma.ts            # Prisma client singleton

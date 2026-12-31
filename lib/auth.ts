@@ -75,8 +75,25 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.id as string
+      if (session.user && token.id) {
+        try {
+          // Always load fresh name/email/image from the DB so profile updates
+          // (username, avatar) are reflected everywhere the session is read.
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id as string },
+            select: { id: true, name: true, email: true, image: true },
+          })
+          if (dbUser) {
+            session.user.id = dbUser.id
+            session.user.name = dbUser.name
+            session.user.email = dbUser.email
+            session.user.image = dbUser.image
+          } else {
+            session.user.id = token.id as string
+          }
+        } catch {
+          session.user.id = token.id as string
+        }
       }
       return session
     },

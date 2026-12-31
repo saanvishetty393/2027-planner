@@ -1,6 +1,7 @@
 "use client"
 
 import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Moon, Sun, Palette, ShieldCheck, Link2, RotateCcw } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
@@ -17,7 +18,11 @@ export default function SettingsPage() {
   const { data: session } = useSession()
   const [darkMode, setDarkMode] = useState(false)
   const [customColors, setCustomColors] = useState<CustomColors>({})
-  const { success } = useToast()
+  const [name, setName] = useState(session?.user?.name ?? "")
+  const [image, setImage] = useState(session?.user?.image ?? "")
+  const [saving, setSaving] = useState(false)
+  const { success, error } = useToast()
+  const router = useRouter()
 
   useEffect(() => {
     const stored = localStorage.getItem("planner-dark-mode")
@@ -93,6 +98,34 @@ export default function SettingsPage() {
     root.style.removeProperty("--theme-accent")
     root.style.removeProperty("--theme-bg")
     success("Colors reset", "Back to default teal palette")
+  }
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) {
+      error("Missing username", "Please enter a username.")
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch("/api/user", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), image: image.trim() || null }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        error("Failed to save", data.error ?? `Server returned ${res.status}.`)
+        return
+      }
+      success("Profile saved", "Your username and avatar have been updated.")
+      // Refresh the layout so the Navbar picks up the new avatar/name everywhere.
+      router.refresh()
+    } catch {
+      error("Connection error", "Could not reach the server.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -186,21 +219,61 @@ export default function SettingsPage() {
         {session?.user ? (
           <div className="space-y-4">
             <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-full bg-theme-primary flex items-center justify-center text-white font-bold text-xl">
-                {(session.user.name ?? session.user.email ?? "U")
-                  .charAt(0)
-                  .toUpperCase()}
+              <div className="h-12 w-12 rounded-full flex items-center justify-center overflow-hidden border border-theme-border">
+                {image ? (
+                  <img
+                    src={image}
+                    alt="Avatar"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="h-full w-full bg-theme-primary flex items-center justify-center text-white font-bold text-xl">
+                    {(name ?? session.user.email ?? "U").charAt(0).toUpperCase()}
+                  </div>
+                )}
               </div>
-              <div>
+              <div className="flex-1">
                 <p className="font-medium text-theme-text">
-                  {session.user.name}
+                  {name || session.user.name}
                 </p>
                 <p className="text-sm text-theme-text-muted">
                   {session.user.email}
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-between">
+
+            <form onSubmit={saveProfile} className="space-y-4">
+              <div>
+                <label className="input-label">Username</label>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. saanvi"
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="input-label">Avatar image URL</label>
+                <input
+                  value={image}
+                  onChange={(e) => setImage(e.target.value)}
+                  placeholder="https://example.com/avatar.png"
+                  className="input-field"
+                />
+                <p className="text-xs text-theme-text-muted mt-1">
+                  Leave blank to use the default letter avatar
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary px-4 py-2 text-sm"
+              >
+                {saving ? "Saving…" : "Save profile"}
+              </button>
+            </form>
+
+            <div className="flex items-center justify-between pt-2 border-t border-theme-border">
               <span className="text-sm text-theme-text-muted">
                 Signed in with Google
               </span>

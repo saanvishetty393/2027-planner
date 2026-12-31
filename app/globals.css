@@ -18,6 +18,11 @@
     --theme-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
     --theme-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     --theme-radius: 0.75rem;
+    /* Diary / journal paper aesthetic */
+    --journal-paper: #fefae0;
+    --journal-paper-border: #e9e7d9;
+    --journal-ink: #5c5447;
+    --journal-mood: #0d9488;
   }
 
   .dark {
@@ -26,6 +31,10 @@
     --theme-text: #f8fafc;
     --theme-text-muted: #94a3b8;
     --theme-border: #1e293b;
+    --journal-paper: #0b1020;
+    --journal-paper-border: #1e293b;
+    --journal-ink: #e2e8f0;
+    --journal-mood: #2dd4bf;
     --theme-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.2);
     --theme-shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.2);
   }

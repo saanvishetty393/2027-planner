@@ -94,20 +94,6 @@ export default async function DashboardPage() {
             </span>.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link
-            href="/goals"
-            className="btn-primary px-4 py-2 text-sm"
-          >
-            Add Goal
-          </Link>
-          <Link
-            href="/events"
-            className="btn-ghost px-4 py-2 text-sm border"
-          >
-            Add Event
-          </Link>
-        </div>
       </div>
 
       {/* Stat cards */}

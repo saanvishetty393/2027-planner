@@ -16,11 +16,15 @@ import {
   LogOut,
   Menu,
   ChevronLeft,
+  BookOpen,
+  Sun,
+  Moon,
 } from "lucide-react"
 
 const navItems = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Goals", href: "/goals", icon: CheckCircle },
+  { name: "Journal", href: "/journal", icon: BookOpen },
   { name: "Exercise", href: "/exercise", icon: Dumbbell },
   { name: "Tasks", href: "/tasks", icon: List },
   { name: "Calendar", href: "/calendar", icon: Calendar },
@@ -31,6 +35,7 @@ const navItems = [
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
+  const [dark, setDark] = useState(false)
   const pathname = usePathname()
 
   // Keep the main content's left padding in sync with the sidebar width so
@@ -42,6 +47,31 @@ export function Sidebar() {
     )
   }, [collapsed])
 
+  // Apply saved theme preference (or system preference) on mount.
+  useEffect(() => {
+    const saved = localStorage.getItem("theme")
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+    const shouldBeDark = saved === "dark" || (!saved && prefersDark)
+    setDark(shouldBeDark)
+    if (shouldBeDark) {
+      document.documentElement.classList.add("dark")
+    } else {
+      document.documentElement.classList.remove("dark")
+    }
+  }, [])
+
+  const toggleTheme = () => {
+    const next = !dark
+    setDark(next)
+    if (next) {
+      document.documentElement.classList.add("dark")
+      localStorage.setItem("theme", "dark")
+    } else {
+      document.documentElement.classList.remove("dark")
+      localStorage.setItem("theme", "light")
+    }
+  }
+
   return (
     <aside
       className={`fixed left-0 top-0 h-full border-r border-theme-border bg-theme-bg-secondary text-theme-text z-20 transition-all duration-300 ${
@@ -49,11 +79,20 @@ export function Sidebar() {
       }`}
     >
       <div className="flex h-16 items-center justify-between px-4">
-        {!collapsed && (
-          <h1 className="text-lg font-bold tracking-tight">
-            2027<span className="text-theme-accent">Planner</span>
-          </h1>
-        )}
+        <div className="flex items-center gap-3">
+          {!collapsed && (
+            <h1 className="text-lg font-bold tracking-tight">
+              2027<span className="text-theme-accent">Planner</span>
+            </h1>
+          )}
+          <button
+            onClick={toggleTheme}
+            className="rounded-lg p-2 hover:bg-theme-border focus:outline-none transition-colors text-theme-text"
+            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {dark ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+        </div>
         <button
           onClick={() => setCollapsed((c) => !c)}
           className={`rounded-lg p-2 hover:bg-theme-border focus:outline-none transition-colors text-theme-text ${collapsed ? "ml-2" : ""}`}

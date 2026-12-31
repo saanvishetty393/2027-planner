@@ -64,6 +64,13 @@ export const exerciseSchema = z.object({
   date: isoDateTime.optional().nullable(),
 })
 
+export const journalEntrySchema = z.object({
+  title: z.string().min(1, "Title is required").max(200, "Title is too long"),
+  content: z.string().min(1, "Entry is required"),
+  mood: z.string().optional().nullable(),
+  date: isoDateTime,
+})
+
 export const attendanceSchema = z.object({
   subject: z.string().min(1, "Subject is required"),
   totalClasses: z.number().int().nonnegative("Total classes must be 0 or more"),
@@ -71,4 +78,9 @@ export const attendanceSchema = z.object({
     .number()
     .int()
     .nonnegative("Attended classes must be 0 or more"),
+})
+
+export const userProfileSchema = z.object({
+  name: z.string().min(1, "Username is required").max(50, "Username is too long"),
+  image: z.string().url("Enter a valid image URL").optional().nullable(),
 })

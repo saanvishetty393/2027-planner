@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import { Bell, Mail, CheckCircle2, Clock, X } from "lucide-react"
+import { Bell, Mail, CheckCircle2, Clock, X, Trash2 } from "lucide-react"
 import { notificationSchema } from "@/lib/validations"
 import { useToast } from "@/components/ui/toast"
 import { Dialog } from "@/components/ui/dialog"
@@ -42,6 +42,18 @@ export function NotificationsShell({ initialNotifications }: NotificationsShellP
     scheduledFor: new Date().toISOString(),
   })
   const [creating, setCreating] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+
+  const deleteNotification = async (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    try {
+      await fetch(`/api/notifications?id=${id}`, { method: "DELETE" })
+      success("Reminder deleted", "The reminder has been removed.")
+    } catch {
+      error("Failed to delete reminder", "Please try again.")
+    }
+    setDeleteId(null)
+  }
 
   const markRead = async (id: string, read: boolean) => {
     try {
@@ -278,6 +290,16 @@ export function NotificationsShell({ initialNotifications }: NotificationsShellP
                     >
                       <CheckCircle2 size={16} className="opacity-0 group-hover:opacity-100" />
                     </button>
+                    <button
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        setDeleteId(n.id)
+                      }}
+                      className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted hover:text-red-500 transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
               )
@@ -333,6 +355,16 @@ export function NotificationsShell({ initialNotifications }: NotificationsShellP
                     >
                       <X size={16} className="opacity-0 group-hover:opacity-100" />
                     </button>
+                    <button
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        setDeleteId(n.id)
+                      }}
+                      className="p-1.5 rounded hover:bg-theme-border text-theme-text-muted hover:text-red-500 transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
               )
@@ -353,6 +385,18 @@ export function NotificationsShell({ initialNotifications }: NotificationsShellP
         </a>
         {" configured in your environment."}
       </div>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="Delete reminder?"
+        description="This reminder will be permanently removed."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => deleteNotification(deleteId!)}
+      />
     </div>
   )
 }

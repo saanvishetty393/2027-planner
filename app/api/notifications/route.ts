@@ -89,3 +89,18 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+
+export async function DELETE(req: Request) {
+  const result = await requireUser()
+  if ("error" in result) return result.error
+  const { searchParams } = new URL(req.url)
+  const id = searchParams.get("id")
+  if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })
+  try {
+    await prisma.notification.delete({ where: { id, userId: result.session.user.id } })
+    return NextResponse.json({ ok: true })
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Database error"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
