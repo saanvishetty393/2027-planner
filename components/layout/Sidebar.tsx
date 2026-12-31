@@ -15,10 +15,10 @@ import {
   Settings,
   LogOut,
   Menu,
-  ChevronLeft,
-  BookOpen,
+  X,
   Sun,
   Moon,
+  BookOpen,
 } from "lucide-react"
 
 const navItems = [
@@ -33,7 +33,14 @@ const navItems = [
   { name: "Settings", href: "/settings", icon: Settings },
 ]
 
-export function Sidebar() {
+import type { Dispatch, SetStateAction } from "react"
+
+interface SidebarProps {
+  mobileOpen: boolean
+  setMobileOpen: Dispatch<SetStateAction<boolean>>
+}
+
+export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [dark, setDark] = useState(false)
   const pathname = usePathname()
@@ -60,6 +67,11 @@ export function Sidebar() {
     }
   }, [])
 
+  // Close mobile sidebar when route changes
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [pathname])
+
   const toggleTheme = () => {
     const next = !dark
     setDark(next)
@@ -72,12 +84,18 @@ export function Sidebar() {
     }
   }
 
+  const toggleMobile = () => setMobileOpen((o) => !o)
+
   return (
     <aside
-      className={`fixed left-0 top-0 h-full border-r border-theme-border bg-theme-bg-secondary text-theme-text z-20 transition-all duration-300 ${
-        collapsed ? "w-16" : "w-64"
-      }`}
+      className={`fixed left-0 top-0 h-full border-r border-theme-border bg-theme-bg-secondary text-theme-text z-40 transition-transform duration-300 ${collapsed ? "w-16" : "w-64"} lg:flex lg:w-64 lg:translate-x-0 hidden lg:block translate-x-[-256px] ${mobileOpen ? "translate-x-0" : "translate-x-[-256px]"}`}
     >
+      {/* Mobile overlay */}
+      <div
+        className={`lg:hidden fixed inset-0 z-50 bg-black/40 transition-opacity duration-300 ${mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
+        onClick={() => setMobileOpen(false)}
+      ></div>
+
       <div className="flex h-16 items-center justify-between px-4">
         <div className="flex items-center gap-3">
           {!collapsed && (
@@ -94,18 +112,11 @@ export function Sidebar() {
           </button>
         </div>
         <button
-          onClick={() => setCollapsed((c) => !c)}
-          className={`rounded-lg p-2 hover:bg-theme-border focus:outline-none transition-colors text-theme-text ${collapsed ? "ml-2" : ""}`}
-          aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
+          onClick={() => setMobileOpen(true)}
+          className="lg:hidden rounded-lg p-2 hover:bg-theme-border focus:outline-none transition-colors text-theme-text"
+          aria-label="Open sidebar"
         >
-          {collapsed ? (
-            <ChevronLeft size={20} />
-          ) : (
-            <>
-              <span className="sr-only">Close sidebar</span>
-              <Menu size={22} />
-            </>
-          )}
+          <Menu size={22} />
         </button>
       </div>
 
@@ -117,6 +128,7 @@ export function Sidebar() {
             <Link
               key={item.name}
               href={item.href}
+              onClick={toggleMobile}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                 isActive
                   ? "bg-theme-accent/10 text-theme-primary border-r-2 border-theme-accent"
@@ -132,7 +144,10 @@ export function Sidebar() {
 
       <div className="p-4 border-t border-theme-border">
         <button
-          onClick={() => void signOut({ callbackUrl: "/auth/signin" })}
+          onClick={() => {
+            void signOut({ callbackUrl: "/auth/signin" })
+            toggleMobile()
+          }}
           className={`flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-theme-text-muted hover:bg-theme-border transition-colors ${collapsed ? "justify-center" : ""}`}
         >
           <LogOut size={18} className="shrink-0" />

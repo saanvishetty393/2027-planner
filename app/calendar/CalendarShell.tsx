@@ -369,13 +369,14 @@ export function CalendarShell({ initialEvents, initialFocusDate }: CalendarShell
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1">
-            {WEEKDAYS.map((wd) => (
-              <div key={wd} className="text-center text-xs font-semibold text-theme-text-muted py-2">
-                {wd}
-              </div>
-            ))}
-            {days.map((day) => {
+          <div className="overflow-x-auto lg:overflow-visible">
+            <div className="min-w-[560px] grid grid-cols-7 gap-1">
+              {WEEKDAYS.map((wd) => (
+                <div key={wd} className="text-center text-xs font-semibold text-theme-text-muted py-2">
+                  {wd}
+                </div>
+              ))}
+              {days.map((day) => {
               const fullDate = day.fullDate
               const isToday = isSameDay(fullDate, today)
               const isCurrentMonth = day.monthOffset === 0
@@ -419,6 +420,7 @@ export function CalendarShell({ initialEvents, initialFocusDate }: CalendarShell
                 </div>
               )
             })}
+          </div>
           </div>
 
           {/* Day detail list below month grid */}

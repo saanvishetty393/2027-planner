@@ -4,6 +4,7 @@ import { signOut } from "next-auth/react"
 import { usePathname } from "next/navigation"
 import { LogOut as LogOutIcon } from "lucide-react"
 import Link from "next/link"
+import { Menu } from "lucide-react"
 
 const PAGE_LABELS: Record<string, string> = {
   "/": "Dashboard",
@@ -26,15 +27,27 @@ function pageLabel(pathname: string): string {
     .join(" ")
 }
 
-export function Navbar({ session }: { session: any }) {
+interface NavbarProps {
+  session: any
+  toggleMobile: () => void
+}
+
+export function Navbar({ session, toggleMobile }: NavbarProps) {
   const pathname = usePathname()
   const user = session?.user
 
   const month = new Date().toLocaleDateString(undefined, { month: "long" })
 
   return (
-    <header className="h-16 border-b border-theme-border bg-theme-bg-secondary/80 backdrop-blur-sm flex items-center justify-between px-6 z-20">
+    <header className="h-16 border-b border-theme-border bg-theme-bg-secondary/80 backdrop-blur-sm flex items-center justify-between px-4 z-20">
       <div className="flex items-center gap-4">
+        <button
+          onClick={toggleMobile}
+          className="lg:hidden rounded-lg p-2 hover:bg-theme-border focus:outline-none transition-colors text-theme-text"
+          aria-label="Open menu"
+        >
+          <Menu size={20} />
+        </button>
         <span className="text-xs font-medium text-theme-text-muted capitalize">
           {month}
         </span>
