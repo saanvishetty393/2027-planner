@@ -38,7 +38,7 @@ export default function SignInPage({
         <div className="w-full max-w-md space-y-8 animate-fade-in">
           <div className="text-center">
             <h1 className="text-3xl font-bold text-theme-text tracking-tight">
-              2027<span className="text-theme-accent">Planner</span>
+              SASH's<span className="text-theme-accent"> PA</span>
             </h1>
             <p className="mt-2 text-theme-text-muted">Loading...</p>
           </div>
@@ -52,7 +52,7 @@ export default function SignInPage({
       <div className="w-full max-w-md space-y-8 animate-fade-in">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-theme-text tracking-tight">
-            2027<span className="text-theme-accent">Planner</span>
+            SASH's<span className="text-theme-accent"> PA</span>
           </h1>
           <p className="mt-2 text-theme-text-muted">
             Sign in to organize your goals, exercise, tasks, calendar &
