@@ -1,8 +1,15 @@
 import { Resend } from "resend"
 
-const resend = new Resend(process.env.RESEND_API_KEY)
-
 const from = process.env.RESEND_FROM_EMAIL ?? "Planner <onboarding@resend.dev>"
+
+let resend: Resend | null = null
+
+function getResend() {
+  if (!resend && process.env.RESEND_API_KEY) {
+    resend = new Resend(process.env.RESEND_API_KEY)
+  }
+  return resend
+}
 
 /**
  * Send a reminder email via Resend. Returns `{ data }` on success or
@@ -15,14 +22,15 @@ export async function sendReminderEmail(params: {
   body: string
 }) {
   const { to, subject, body } = params
-  if (!process.env.RESEND_API_KEY) {
+  const client = getResend()
+  if (!client) {
     const error = "RESEND_API_KEY is not configured"
     console.error("[Resend] ", error)
     return { error }
   }
 
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await client.emails.send({
       from,
       to,
       subject,
